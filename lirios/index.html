@@ -1115,9 +1115,9 @@ animate();
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player('ytplayer', {
       videoId: '3eT464L1YRA',
-      playerVars: { autoplay: 0, controls: 0, loop: 1, playlist: '3eT464L1YRA', playsinline: 1 },
+      playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: '3eT464L1YRA', playsinline: 1 },
       events: {
-        onReady: () => { ready = true; if (wantPlay) start(); },
+        onReady: () => { ready = true; player.mute(); player.playVideo(); if (wantPlay) start(); },
         onStateChange: e => {
           playing = e.data === YT.PlayerState.PLAYING;
           btn.textContent = playing ? '♪ pausar música' : '♪ tocar música';
@@ -1128,7 +1128,7 @@ animate();
   const tag = document.createElement('script');
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
-  function start(){ wantPlay = true; if (ready) player.playVideo(); }
+  function start(){ wantPlay = true; if (ready){ player.unMute(); player.setVolume(100); player.playVideo(); } }
   function stop(){ wantPlay = false; if (ready) player.pauseVideo(); }
   btn.addEventListener('click', e => { e.stopPropagation(); playing ? stop() : start(); });
   let autoStarted = false;
