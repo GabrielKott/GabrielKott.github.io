@@ -216,7 +216,7 @@ function petalSurface(s, v, width, phase){
 }
 function petalColor(s, v, kind){
   const pal = kind==='white'
-    ? { base:0xfff2f8, blush:0xd9c8f5, deep:0x7c3abe, spot:0x46146e }
+    ? { base:0xf6f4ff, blush:0xcbb7f2, deep:0x7c3abe, spot:0x46146e }
     : { base:0xc4a4f0, blush:0x9664dc, deep:0x5c289e, spot:0x32105a };
   const edge = 0.80 + 0.06*Math.sin(23*s + 2*Math.sign(v)) - 0.22*smoothstep(0.55, 1.0, s);
   const blush = smoothstep(edge+0.14, edge-0.40, Math.abs(v)) * (0.25 + 0.75*smoothstep(1.04, 0.62, s));
@@ -562,9 +562,9 @@ const mat = new THREE.ShaderMaterial({
       float shade = (0.38 + 0.72*diff + 0.38*rim) * 1.22 * outline;
       vColor = aColor * shade;
       vMat = aMat; vFade = smoothstep(0.0, 0.10, local);
-      float px = aSize * uPixelRatio * (uScale / -mv.z) * 0.16;
+      float px = aSize * uPixelRatio * (uScale / -mv.z) * 0.145;
       vPx = px;
-      gl_PointSize = clamp(px, 1.0, 220.0);
+      gl_PointSize = clamp(px, 1.0, 130.0);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader:`
@@ -723,7 +723,7 @@ function animate(){
       const d = Math.abs(lt - ct);
       if(d < 0.09){
         const k = Math.sin((1 - d/0.09) * Math.PI/2);
-        zoomF = lerp(1, 1/2.3, k);
+        zoomF = lerp(1, PORTRAIT() ? 1/1.9 : 1/2.3, k);
         target = baseTarget.clone().lerp(closeupTarget, k);
       }
     }
