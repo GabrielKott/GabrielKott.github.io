@@ -40,6 +40,7 @@
   .bilhete .assinatura { margin-top:6px; font-size:clamp(16px, 2.4vw, 22px); color:#7a523c; }
   @media (max-width: 640px) {
     .hud { font-size:10px; left:14px; bottom:12px; }
+    .code { bottom:190px; left:14px; }
     .bilhete { right:3vw; bottom:9vh; padding:14px 18px 10px; } .bilhete .frase { font-size:17px; } .bilhete .assinatura { font-size:14px; }
   }
 </style>
@@ -93,12 +94,12 @@ const TAU = Math.PI*2, GOLDEN = Math.PI*(3-Math.sqrt(5));
 const MAT = { LILY:0, STAMEN:1, LEAF:2, PAPER:3, RIBBON:4, WING:5, DEW:6 };
 const NMAT = 7;
 const TOKENS = [
-  ['~;', 'lírio()', 'bloom{}lírio()'],
-  ['i;', 'ij', '01'],
-  [';,', 'folha;', 'folha()'],
-  [':;', 'papel=', 'papel[]='],
-  ['=-', 'laço()', 'laço[]'],
-  ['\\/', 'voa()', 'morpho{}'],
+  ['amo', 'eu te amo', 'eu te amo · I love you · te amo'],
+  ['ai', 'te amo', 'te amo · σ’ αγαπώ · я тебя люблю'],
+  ['liebe', 'ich liebe dich', 'ich liebe dich · ti amo · je t’aime'],
+  ['amo', 'ma armastan sind', 'ma armastan sind · eu te amo · rakastan sinua'],
+  ['sarang', '사랑해', '사랑해 · 愛してる · 我爱你'],
+  ['love', 'I love you', 'I love you · seni seviyorum · kocham cię'],
   ['o', 'o', '@'],
 ];
 /* ambiente e brilho por material (do original) */
