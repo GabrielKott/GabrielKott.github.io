@@ -908,7 +908,7 @@ function setupGrid(){
   compMat.fragmentShader = compFragment(cellW, cellH);
   compMat.needsUpdate = true;
   camera.aspect = w/h;
-  const focal = CAMERA_DISTANCE * Math.min(w/(VIEW_WIDTH+0.9), h/9.4);
+  const focal = CAMERA_DISTANCE * Math.min(w/(VIEW_WIDTH+0.9), h/10.8);
   camera.fov = 2*Math.atan((h/2)/focal) * 180/Math.PI;
   camera.updateProjectionMatrix();
   introMat.uniforms.uPx.value = Math.min(devicePixelRatio, 2);
@@ -918,13 +918,13 @@ addEventListener('resize', setupGrid);
 
 /* ================= animação ================= */
 camera.position.set(Math.sin(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
-  -1.25 + Math.sin(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
+  -1.45 + Math.sin(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
   Math.cos(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE);
 const clock = new THREE.Clock();
 const hud2 = document.getElementById('hud2');
 let formed = false, detail = 1.0, lastT = 0;
 const hero = lilyCenters[1] || V3(0,1.6,0);
-const baseTarget = V3(0, -1.25, 0);
+const baseTarget = V3(0, -1.45, 0);
 function closeness(phase, t){
   if(t < 1) return 0;
   const [begin, full, leave, end] = CLOSEUP_TIMES;
