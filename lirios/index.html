@@ -733,13 +733,13 @@ scene.add(butterflyFront); scene.add(butterflyAvg);
 /* atlas de caracteres + tabela de tokens */
 function buildCharAtlas(){
   const chars = [...new Set(TOKENS.flat().join(''))].sort();
-  const cols = 16, cell = 128;
+  const cols = 16, cell = 32;
   const rows = Math.ceil(chars.length/cols);
   const c = document.createElement('canvas'); c.width = cols*cell; c.height = rows*cell;
   const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0,0,c.width,c.height);
   g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
-  g.font = 'bold 92px "DejaVu Sans Mono", monospace';
+  g.font = 'bold 23px "DejaVu Sans Mono", monospace';
   chars.forEach((ch,i)=>{
     g.fillText(ch, (i%cols)*cell+cell/2, Math.floor(i/cols)*cell+cell/2);
   });
@@ -930,7 +930,7 @@ let gridCols = 0, gridRows = 0;
 function setupGrid(){
   const w = Math.round(innerWidth * DPR), h = Math.round(innerHeight * DPR);
   renderer.setSize(innerWidth, innerHeight);
-  const cellW = Math.max(4, Math.min(8, Math.round(w/150)));
+  const cellW = Math.max(6, Math.min(11, Math.round(w/130)));
   const cellH = Math.round(cellW*1.58);
   const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
   gridCols = cols; gridRows = rows;
