@@ -232,7 +232,7 @@ function buildLily(axis, kind, bloomOrder){
   lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
   lilyOffsets.push(rand(TAU));
   const curveClosed = petalCurve(THETA_CLOSED);
-  const spacing = 0.0115;
+  const spacing = 0.014;
   for(let k=0;k<6;k++){
     const isSepal = k % 2 === 1;
     const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
@@ -350,7 +350,7 @@ function buildLily(axis, kind, bloomOrder){
 
 /* ================= folhas ================= */
 function buildLeaves(lilyDirs){
-  const count = 20000;
+  const count = 14000;
   for(let i=0;i<count;i++){
     const hgt = 1 - 2*(i+0.5)/count;
     if(hgt < -0.37) continue;
@@ -398,7 +398,7 @@ function buildPaper(){
   const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
   const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
   layers.forEach((L, layer)=>{
-    const na = 380, ns = 240;
+    const na = 320, ns = 200;
     const grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
@@ -596,6 +596,24 @@ const SHADE_COMMON = `
     }
     shaded = col;
   }
+  void computePointLite(out vec3 worldPos, out float glint, out float depth){
+    float bloom = 1.0;
+    if(aMat < 0.5){
+      float b = uBloomT * 1.6 - aOrder*0.35;
+      bloom = sstep(0.0, 0.65, b);
+      bloom = bloom*bloom*(3.0-2.0*bloom);
+    }
+    vec3 local = mix(aPosClosed, aPosOpen, bloom);
+    vec3 nrm = normalize(mix(aNormClosed, aNormOpen, bloom));
+    worldPos = local;
+    vec4 mv = modelViewMatrix * vec4(worldPos, 1.0);
+    depth = -mv.z;
+    vec3 n = normalize(normalMatrix * nrm);
+    vec3 viewDir = normalize(-mv.xyz);
+    vec3 halfDir = normalize(normalize(vec3(-0.45, 0.75, 0.85)) + viewDir);
+    float spec = pow(max(dot(n, halfDir), 0.0), 42.0);
+    glint = (aMat < 0.5) ? spec * aGlint : 0.0;
+  }
   bool visibleNow(){
     float arrM = ${INTRO_FLIGHT} + clamp(aArrive, 0.0, 1.0) * ${(0.98-INTRO_FLIGHT).toFixed(2)};
     if(uT < 1.0 && (uT - arrM) * ${INTRO_SECONDS.toFixed(1)} < 0.0) return false;
@@ -613,9 +631,9 @@ const matFront = new THREE.ShaderMaterial({
   uniforms: sharedUniforms, depthTest:true, depthWrite:true,
   vertexShader: SHADE_COMMON + `
     void main(){
-      vec3 wp, sh; float gl, dep;
-      computePoint(wp, sh, gl, dep);
-      vColor = sh; vMat = aMat; vGlint = gl; vDepth = dep;
+      vec3 wp; float gl, dep;
+      computePointLite(wp, gl, dep);
+      vColor = vec3(0.0); vMat = aMat; vGlint = gl; vDepth = dep;
       if(!visibleNow()){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
       gl_PointSize = 1.0;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
@@ -920,6 +938,33 @@ addEventListener('resize', setupGrid);
 camera.position.set(Math.sin(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
   -1.45 + Math.sin(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
   Math.cos(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE);
+const matSimple = new THREE.ShaderMaterial({
+  uniforms: sharedUniforms, transparent:true, depthWrite:false,
+  vertexShader: SHADE_COMMON + `
+    void main(){
+      vec3 wp, sh; float gl, dep;
+      computePoint(wp, sh, gl, dep);
+      vColor = sh; vMat = aMat; vGlint = gl; vDepth = dep;
+      if(!visibleNow()){ gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
+      vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+      gl_PointSize = clamp(140.0 / -mv.z, 2.0, 9.0);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main(){
+      vec2 c = gl_PointCoord - 0.5;
+      float a = smoothstep(0.5, 0.15, length(c));
+      if(a < 0.03) discard;
+      gl_FragColor = vec4(vColor, a);
+    }`
+});
+let fallbackMode = false, frontChecked = false;
+const errBox = document.createElement('div');
+errBox.style.cssText = 'position:fixed;left:8px;bottom:64px;max-width:90vw;color:#ff9d9d;font:11px monospace;z-index:9;white-space:pre-wrap';
+document.body.appendChild(errBox);
+window.addEventListener('error', e => { errBox.textContent = 'erro: ' + (e.message||'').slice(0,160); });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); errBox.textContent = 'contexto WebGL perdido — recarregue a página'; });
 const clock = new THREE.Clock();
 const hud2 = document.getElementById('hud2');
 let formed = false, detail = 1.0, lastT = 0;
@@ -993,6 +1038,28 @@ function animate(){
   /* passes */
   pointsFront.visible = true; butterflyFront.visible = true;
   pointsAvg.visible = false; butterflyAvg.visible = false;
+  if(!frontChecked && seconds > INTRO_SECONDS + 1.5){
+    frontChecked = true;
+    const buf = new Uint16Array(4);
+    renderer.readRenderTargetPixels(rtFront, Math.floor(cols/2), Math.floor(rows/2), 1, 1, buf);
+    let any = false;
+    const buf2 = new Uint16Array(cols*4);
+    renderer.readRenderTargetPixels(rtFront, 0, Math.floor(rows/2), cols, 1, buf2);
+    for(let i=0;i<buf2.length;i++) if(buf2[i] !== 0){ any = true; break; }
+    if(!any){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
+  }
+  if(fallbackMode){
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0x050505, 1);
+    renderer.clear();
+    pointsFront.material = matSimple; pointsFront.visible = true;
+    pointsAvg.visible = false; bPoints.material = matSimple; bPoints.visible = true;
+    renderer.render(scene, camera);
+    renderer.autoClear = false;
+    renderer.render(introScene, introCam);
+    renderer.autoClear = true;
+    return;
+  }
   renderer.setRenderTarget(rtFront);
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
