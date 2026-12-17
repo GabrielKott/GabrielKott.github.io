@@ -198,7 +198,7 @@ function buildLily(center, axis, kind, scale=1){
   const u1 = V3(0,0,0).crossVectors(ref, up).normalize();
   const u2 = V3(0,0,0).crossVectors(up, u1).normalize();
   const baseCol = kind==='white' ? 0xf6f2ee : 0x9b6dd6;
-  const blushCol = kind==='white' ? 0xf2b8cf : 0xc9a2f2;
+  const blushCol = kind==='white' ? 0xd9c8f5 : 0xc9a2f2;
   const tipCol = kind==='white' ? 0xffffff : 0xb388e8;
   const spin = rand(Math.PI*2);
   for(let petal=0; petal<6; petal++){
