@@ -232,7 +232,7 @@ function buildLily(axis, kind, bloomOrder){
   lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
   lilyOffsets.push(rand(TAU));
   const curveClosed = petalCurve(THETA_CLOSED);
-  const spacing = 0.013;
+  const spacing = 0.0115;
   for(let k=0;k<6;k++){
     const isSepal = k % 2 === 1;
     const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
@@ -350,7 +350,7 @@ function buildLily(axis, kind, bloomOrder){
 
 /* ================= folhas ================= */
 function buildLeaves(lilyDirs){
-  const count = 15000;
+  const count = 20000;
   for(let i=0;i<count;i++){
     const hgt = 1 - 2*(i+0.5)/count;
     if(hgt < -0.37) continue;
@@ -398,7 +398,7 @@ function buildPaper(){
   const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
   const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
   layers.forEach((L, layer)=>{
-    const na = 340, ns = 220;
+    const na = 380, ns = 240;
     const grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
@@ -427,7 +427,7 @@ function buildPaper(){
 
 /* ================= laço ================= */
 function buildRibbon(){
-  const na = 190, nh = 20;
+  const na = 220, nh = 24;
   const grid = [], cols = [];
   for(let i=0;i<nh;i++){
     const h = -1 + 2*i/(nh-1);
@@ -588,7 +588,8 @@ const SHADE_COMMON = `
     }
     col += shine * mirror;
     glint = aMat == 6.0 ? sstep(0.90, 0.985, mirror) : 0.0;
-    float age = (uT - aArrive) * ${INTRO_SECONDS.toFixed(1)};
+    float arrM = ${INTRO_FLIGHT} + clamp(aArrive, 0.0, 1.0) * ${(0.98-INTRO_FLIGHT).toFixed(2)};
+    float age = (uT - arrM) * ${INTRO_SECONDS.toFixed(1)};
     if(uT < 1.0 && age >= 0.0){
       float fresh = exp(-age / ${INTRO_GLOW});
       col = mix(col, vec3(1.0, 0.957, 0.973), 0.7*fresh);
@@ -596,7 +597,8 @@ const SHADE_COMMON = `
     shaded = col;
   }
   bool visibleNow(){
-    if(uT < 1.0 && (uT - aArrive) * ${INTRO_SECONDS.toFixed(1)} < 0.0) return false;
+    float arrM = ${INTRO_FLIGHT} + clamp(aArrive, 0.0, 1.0) * ${(0.98-INTRO_FLIGHT).toFixed(2)};
+    if(uT < 1.0 && (uT - arrM) * ${INTRO_SECONDS.toFixed(1)} < 0.0) return false;
     float share = aMat == 3.0 ? uPaperShare : uShare;
     return aRank <= share;
   }
@@ -704,18 +706,18 @@ scene.add(butterflyFront); scene.add(butterflyAvg);
 /* atlas de caracteres + tabela de tokens */
 function buildCharAtlas(){
   const chars = [...new Set(TOKENS.flat().join(''))].sort();
-  const cols = 16, cell = 64;
+  const cols = 16, cell = 128;
   const rows = Math.ceil(chars.length/cols);
   const c = document.createElement('canvas'); c.width = cols*cell; c.height = rows*cell;
   const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0,0,c.width,c.height);
   g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
-  g.font = 'bold 46px "DejaVu Sans Mono", monospace';
+  g.font = 'bold 92px "DejaVu Sans Mono", monospace';
   chars.forEach((ch,i)=>{
     g.fillText(ch, (i%cols)*cell+cell/2, Math.floor(i/cols)*cell+cell/2);
   });
   const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
   const maxLen = Math.max(...TOKENS.flat().map(t=> [...t].length));
   const data = new Uint8Array(NMAT*3*maxLen);
   const lens = [];
@@ -890,7 +892,7 @@ let rtFront = null, rtAvg = null, grid = { cols:0, rows:0, cellW:8, cellH:13 };
 function setupGrid(){
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);
-  const cellW = Math.max(5, Math.round(w/170));
+  const cellW = Math.max(3, Math.min(8, Math.round(w/240)));
   const cellH = Math.round(cellW*1.58);
   const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
   grid = { cols, rows, cellW, cellH };
@@ -915,6 +917,9 @@ setupGrid();
 addEventListener('resize', setupGrid);
 
 /* ================= animação ================= */
+camera.position.set(Math.sin(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
+  -1.25 + Math.sin(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE,
+  Math.cos(START_ANGLE*Math.PI/180)*Math.cos(CAMERA_TILT*Math.PI/180)*CAMERA_DISTANCE);
 const clock = new THREE.Clock();
 const hud2 = document.getElementById('hud2');
 let formed = false, detail = 1.0, lastT = 0;
@@ -939,9 +944,9 @@ function animate(){
   introMat.uniforms.uT.value = t;
   const close = closeness(phasePos, Math.min(t,1));
   const zoom = Math.pow(innerWidth/innerHeight < 0.8 ? 1.8 : CLOSEUP_ZOOM, close);
-  detail = Math.min(1.0, Math.max(0.45, detail * (dt > 0.85/30 ? 0.90 : 1.02)));
+  detail = Math.min(1.0, Math.max(0.7, detail * (dt > 0.85/30 ? 0.97 : 1.01)));
   const share = Math.min(1.0, 0.85*detail*Math.pow(zoom/CLOSEUP_ZOOM, 2));
-  sharedUniforms.uShare.value = Math.max(share, 0.55);
+  sharedUniforms.uShare.value = Math.max(share, 0.75);
   sharedUniforms.uPaperShare.value = 1.0;
   matAvg.uniforms.uZoom.value = zoom;
   compUniforms.uClose.value = close;
