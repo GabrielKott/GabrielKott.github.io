@@ -565,7 +565,7 @@ const SHADE_COMMON = `
       float ax = abs(target.x);
       target = vec3(target.x * uFlapCos, ax * uFlapSin + target.y, target.z);
     }
-    vec3 nrm = normalize(mix(aNormal, aNormalOpen, bl));
+    vec3 nmx = mix(aNormal, aNormalOpen, bl); float nln = length(nmx); vec3 nrm = nln > 1e-4 ? nmx/nln : aNormalOpen;
     worldPos = target;
     vec4 mv = modelViewMatrix * vec4(target, 1.0);
     depth = -mv.z;
@@ -596,24 +596,6 @@ const SHADE_COMMON = `
     }
     shaded = col;
   }
-  void computePointLite(out vec3 worldPos, out float glint, out float depth){
-    float bloom = 1.0;
-    if(aMat < 0.5){
-      float b = uBloomT * 1.6 - aOrder*0.35;
-      bloom = sstep(0.0, 0.65, b);
-      bloom = bloom*bloom*(3.0-2.0*bloom);
-    }
-    vec3 local = mix(aPosClosed, aPosOpen, bloom);
-    vec3 nrm = normalize(mix(aNormClosed, aNormOpen, bloom));
-    worldPos = local;
-    vec4 mv = modelViewMatrix * vec4(worldPos, 1.0);
-    depth = -mv.z;
-    vec3 n = normalize(normalMatrix * nrm);
-    vec3 viewDir = normalize(-mv.xyz);
-    vec3 halfDir = normalize(normalize(vec3(-0.45, 0.75, 0.85)) + viewDir);
-    float spec = pow(max(dot(n, halfDir), 0.0), 42.0);
-    glint = (aMat < 0.5) ? spec * aGlint : 0.0;
-  }
   bool visibleNow(){
     float arrM = ${INTRO_FLIGHT} + clamp(aArrive, 0.0, 1.0) * ${(0.98-INTRO_FLIGHT).toFixed(2)};
     if(uT < 1.0 && (uT - arrM) * ${INTRO_SECONDS.toFixed(1)} < 0.0) return false;
@@ -631,9 +613,9 @@ const matFront = new THREE.ShaderMaterial({
   uniforms: sharedUniforms, depthTest:true, depthWrite:true,
   vertexShader: SHADE_COMMON + `
     void main(){
-      vec3 wp; float gl, dep;
-      computePointLite(wp, gl, dep);
-      vColor = vec3(0.0); vMat = aMat; vGlint = gl; vDepth = dep;
+      vec3 wp, sh; float gl, dep;
+      computePoint(wp, sh, gl, dep);
+      vColor = sh; vMat = aMat; vGlint = gl; vDepth = dep;
       if(!visibleNow()){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
       gl_PointSize = 1.0;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
@@ -796,15 +778,15 @@ function compFragment(cellW, cellH){ return `
         /* fechamento de vãos: procura vizinhos preenchidos até 3 células */
         vec3 acc = vec3(0.0); float n = 0.0; float bestD = 1e5; float bestM = 0.0;
         for(int k=1;k<=3;k++){
-          ivec2 offs[4] = ivec2[4](ivec2(-k,0), ivec2(k,0), ivec2(0,-k), ivec2(0,k));
-          for(int j=0;j<4;j++){
-            vec4 f = frontAt(cell+offs[j]);
-            vec4 a = avgAt(cell+offs[j]);
-            if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){
-              acc += a.rgb/a.a; n += 1.0;
-              if(f.b < bestD){ bestD = f.b; bestM = f.r; }
-            }
-          }
+          vec4 f; vec4 a;
+          f = frontAt(cell+ivec2(-k,0)); a = avgAt(cell+ivec2(-k,0));
+          if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){ acc += a.rgb/a.a; n += 1.0; if(f.b < bestD){ bestD = f.b; bestM = f.r; } }
+          f = frontAt(cell+ivec2(k,0)); a = avgAt(cell+ivec2(k,0));
+          if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){ acc += a.rgb/a.a; n += 1.0; if(f.b < bestD){ bestD = f.b; bestM = f.r; } }
+          f = frontAt(cell+ivec2(0,-k)); a = avgAt(cell+ivec2(0,-k));
+          if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){ acc += a.rgb/a.a; n += 1.0; if(f.b < bestD){ bestD = f.b; bestM = f.r; } }
+          f = frontAt(cell+ivec2(0,k)); a = avgAt(cell+ivec2(0,k));
+          if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){ acc += a.rgb/a.a; n += 1.0; if(f.b < bestD){ bestD = f.b; bestM = f.r; } }
           if(n > 0.5) break;
         }
         if(n > 1.5){ color = acc/n; material = bestM; depth = bestD; filled = true; gapFilled = true; }
@@ -917,6 +899,7 @@ introScene.add(introPoints);
 
 /* ================= grade e alvos ================= */
 let rtFront = null, rtAvg = null, grid = { cols:0, rows:0, cellW:8, cellH:13 };
+let gridCols = 0, gridRows = 0;
 function setupGrid(){
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);
@@ -970,7 +953,7 @@ const matSimple = new THREE.ShaderMaterial({
       gl_FragColor = vec4(vColor, a);
     }`
 });
-let fallbackMode = false, frontChecked = false, gridCols = 0, gridRows = 0;
+let fallbackMode = false, frontChecked = false;
 const errBox = document.createElement('div');
 errBox.style.cssText = 'position:fixed;left:8px;bottom:64px;max-width:90vw;color:#ff9d9d;font:11px monospace;z-index:9;white-space:pre-wrap';
 document.body.appendChild(errBox);
@@ -1068,10 +1051,10 @@ function animate(){
     renderer.setClearColor(0x050505, 1);
     renderer.clear();
     pointsFront.material = matSimple; pointsFront.visible = true;
-    pointsAvg.visible = false; bPoints.material = matSimple; bPoints.visible = true;
+    pointsAvg.visible = false; butterflyAvg.visible = false; butterflyFront.material = matSimple; butterflyFront.visible = true;
     renderer.render(scene, camera);
     renderer.autoClear = false;
-    renderer.render(introScene, introCam);
+    renderer.render(introScene, camera);
     renderer.autoClear = true;
     return;
   }
