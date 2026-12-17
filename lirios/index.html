@@ -1121,6 +1121,9 @@ animate();
         onStateChange: e => {
           playing = e.data === YT.PlayerState.PLAYING;
           btn.textContent = playing ? '♪ pausar música' : '♪ tocar música';
+          if (e.data === YT.PlayerState.PAUSED && wantPlay && autoStarted){
+            setTimeout(() => { if (wantPlay) player.playVideo(); }, 350);
+          }
         }
       }
     });
@@ -1128,7 +1131,13 @@ animate();
   const tag = document.createElement('script');
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
-  function start(){ wantPlay = true; if (ready){ player.unMute(); player.setVolume(100); player.playVideo(); } }
+  function start(){
+    wantPlay = true;
+    if (!ready) return;
+    const t = player.getCurrentTime ? player.getCurrentTime() : 0;
+    player.loadVideoById({ videoId: '3eT464L1YRA', startSeconds: t });
+    player.unMute(); player.setVolume(100);
+  }
   function stop(){ wantPlay = false; if (ready) player.pauseVideo(); }
   btn.addEventListener('click', e => { e.stopPropagation(); playing ? stop() : start(); });
   let autoStarted = false;
