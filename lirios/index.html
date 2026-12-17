@@ -15,14 +15,12 @@
     backdrop-filter:blur(4px); user-select:none;
   }
   .code {
-    position:fixed; left:26px; bottom:64px; z-index:5; pointer-events:none;
-    font-family:ui-monospace, "DejaVu Sans Mono", monospace; font-size:10.5px; line-height:1.55;
-    color:rgba(190,200,220,0.42); white-space:pre;
-    -webkit-mask-image:linear-gradient(to bottom, black 55%, transparent 100%);
-    mask-image:linear-gradient(to bottom, black 55%, transparent 100%);
+    position:fixed; left:18px; bottom:64px; z-index:5; color:#8b93a7;
+    font-family:"JetBrains Mono", Consolas, monospace; font-size:11px; line-height:1.55;
+    opacity:.85; pointer-events:none; user-select:none; white-space:pre;
   }
-  .code .kw { color:rgba(150,220,170,0.5); }
-  .code .st { color:rgba(230,190,255,0.5); }
+  .code .marca { color:#e8e8f0; font-size:13px; letter-spacing:.04em; }
+  .code .kw { color:#c792ea; } .code .fn { color:#82aaff; } .code .num { color:#f78c6c; }
   .hud {
     position:fixed; left:26px; bottom:22px; color:#bebebe;
     font-family:"JetBrains Mono", Consolas, monospace; font-size:13px; line-height:1.7;
@@ -54,15 +52,12 @@
 </head>
 <body>
 <div id="app"></div>
-<div class="code" aria-hidden="true"><span class="kw">function</span> petal(u, v, open){
-  <span class="kw">const</span> theta = lerp(0.10, 1.55, open);
-  <span class="kw">const</span> r = 0.32 * Math.sin(u * Math.PI);
-  <span class="kw">return</span> polar(theta * u, r, v);
-}
-<span class="kw">for</span> (<span class="kw">const</span> lily <span class="kw">of</span> bouquet) {
-  bloom(lily, t);
-  draw(<span class="st">"lírio"</span>, lily.cells);
-}</div>
+<div class="code" aria-hidden="true"><span class="marca">gabrielkott.github.io</span>
+<span class="num">238</span>  <span class="kw">function</span> <span class="fn">buildLily</span>(points, axis, spin) {
+<span class="num">239</span>    <span class="kw">const</span> frame = flowerFrame(axis, spin);
+<span class="num">240</span>    <span class="kw">for</span> (<span class="kw">let</span> petal = <span class="num">0</span>; petal &lt; <span class="num">6</span>; petal++)
+<span class="num">241</span>      points.add(petalGrid(frame, petal), <span class="fn">"lírio"</span>);
+<span class="num">242</span>    points.stamens(frame, <span class="fn">"pólen"</span>); }</div>
 <div class="hud" id="hud">gabrielkott.github.io
 <span class="dim" id="hud2">rotation 000.00°   bloom   0%
 letters 0</span></div>
