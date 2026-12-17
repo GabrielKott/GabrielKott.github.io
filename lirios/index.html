@@ -1108,14 +1108,14 @@ animate();
 (() => {
   const btn = document.getElementById('musica');
   const holder = document.createElement('div');
-  holder.style.cssText = 'position:fixed;width:220px;height:220px;opacity:0.02;pointer-events:none;left:0;bottom:0;z-index:1;overflow:hidden;';
+  holder.style.cssText = 'position:fixed;width:200px;height:113px;left:18px;top:18px;z-index:6;border-radius:10px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5);opacity:.92;';
   holder.innerHTML = '<div id="ytplayer"></div>';
   document.body.appendChild(holder);
   let player = null, playing = false, ready = false, wantPlay = false;
   window.onYouTubeIframeAPIReady = () => {
-    player = new YT.Player('ytplayer', { width: 220, height: 220,
+    player = new YT.Player('ytplayer', { width: 200, height: 113,
       videoId: '3eT464L1YRA',
-      playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: '3eT464L1YRA', playsinline: 1 },
+      playerVars: { autoplay: 1, mute: 1, controls: 1, loop: 1, playlist: '3eT464L1YRA', playsinline: 1, rel: 0 },
       events: {
         onReady: () => { ready = true; player.mute(); player.playVideo(); if (wantPlay) start(); },
         onStateChange: e => {
