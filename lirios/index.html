@@ -741,10 +741,11 @@ function buildCharAtlas(){
   g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
   g.font = 'bold 23px "DejaVu Sans Mono", monospace';
   chars.forEach((ch,i)=>{
-    g.fillText(ch, (i%cols)*cell+cell/2, Math.floor(i/cols)*cell+cell/2);
+    const gx = (i%cols)*cell+cell/2, gy = Math.floor(i/cols)*cell+cell/2;
+    g.fillText(ch, gx, gy); g.fillText(ch, gx+0.7, gy); g.fillText(ch, gx, gy+0.7); g.fillText(ch, gx-0.7, gy);
   });
   const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
+  tex.minFilter = THREE.NearestMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true;
   const maxLen = Math.max(...TOKENS.flat().map(t=> [...t].length));
   const data = new Uint8Array(NMAT*3*maxLen);
   const lens = [];
@@ -850,8 +851,8 @@ function compFragment(cellW, cellH){ return `
       vec3 base = color;
       if(nn > 0.5) base = mix(base, nb/nn * ${BRIGHTNESS}, 0.22);
       bool isPaper = material > 2.5 && material < 3.5;
-      vec3 bgc = base * (isPaper ? 0.62 : 0.22);
-      vec3 inkc = isPaper ? base * 0.88 : min(base * 1.35, vec3(1.0));
+      vec3 bgc = base * (isPaper ? 0.62 : 0.12);
+      vec3 inkc = isPaper ? base * 0.85 : min(base * 1.5, vec3(1.0));
       vec3 outc = mix(bgc, inkc, ${CELL_FILL} + (1.0-${CELL_FILL}) * ink);
       fragColor = vec4(outc, 1.0);
     }`; }
