@@ -923,6 +923,7 @@ function setupGrid(){
   const cellW = Math.max(3, Math.min(7, Math.round(w/200)));
   const cellH = Math.round(cellW*1.58);
   const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
+  gridCols = cols; gridRows = rows;
   grid = { cols, rows, cellW, cellH };
   if(rtFront) rtFront.dispose();
   if(rtAvg) rtAvg.dispose();
@@ -969,7 +970,7 @@ const matSimple = new THREE.ShaderMaterial({
       gl_FragColor = vec4(vColor, a);
     }`
 });
-let fallbackMode = false, frontChecked = false;
+let fallbackMode = false, frontChecked = false, gridCols = 0, gridRows = 0;
 const errBox = document.createElement('div');
 errBox.style.cssText = 'position:fixed;left:8px;bottom:64px;max-width:90vw;color:#ff9d9d;font:11px monospace;z-index:9;white-space:pre-wrap';
 document.body.appendChild(errBox);
@@ -1048,19 +1049,19 @@ function animate(){
   /* passes */
   pointsFront.visible = true; butterflyFront.visible = true;
   pointsAvg.visible = false; butterflyAvg.visible = false;
-  if(!frontChecked && seconds > INTRO_SECONDS + 1.5){
+  if(!frontChecked && seconds > INTRO_SECONDS + 1.5 && gridCols > 0){
     frontChecked = true;
-    const buf = new Uint16Array(4);
-    renderer.readRenderTargetPixels(rtFront, Math.floor(cols/2), Math.floor(rows/2), 1, 1, buf);
-    let any = false;
-    const buf2 = new Uint16Array(cols*4);
-    renderer.readRenderTargetPixels(rtFront, 0, Math.floor(rows/2), cols, 1, buf2);
-    for(let i=0;i<buf2.length;i++) if(buf2[i] !== 0){ any = true; break; }
-    let anyAvg = false;
-    const buf3 = new Uint16Array(cols*4);
-    renderer.readRenderTargetPixels(rtAvg, 0, Math.floor(rows/2), cols, 1, buf3);
-    for(let i=0;i<buf3.length;i++) if(buf3[i] !== 0){ anyAvg = true; break; }
-    if(!any || !anyAvg){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
+    try {
+      const buf2 = new Uint16Array(gridCols*4);
+      renderer.readRenderTargetPixels(rtFront, 0, Math.floor(gridRows/2), gridCols, 1, buf2);
+      let any = false;
+      for(let i=0;i<buf2.length;i++) if(buf2[i] !== 0){ any = true; break; }
+      const buf3 = new Uint16Array(gridCols*4);
+      renderer.readRenderTargetPixels(rtAvg, 0, Math.floor(gridRows/2), gridCols, 1, buf3);
+      let anyAvg = false;
+      for(let i=0;i<buf3.length;i++) if(buf3[i] !== 0){ anyAvg = true; break; }
+      if(!any || !anyAvg){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
+    } catch(e) { /* segue sem fallback */ }
   }
   if(fallbackMode){
     renderer.setRenderTarget(null);
