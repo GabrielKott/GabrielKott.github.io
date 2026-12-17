@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>lírios para meu delírio</title>
+<title>Lírios</title>
 <style>
-  html, body { margin:0; padding:0; height:100%; background:radial-gradient(ellipse at 50% 42%, #14101d 0%, #000 68%); overflow:hidden; }
+  html, body { margin:0; padding:0; height:100%; background:radial-gradient(ellipse at 50% 42%, #14101d 0%, #050505 68%); overflow:hidden; }
   #app { position:fixed; inset:0; }
   canvas { display:block; }
   .codigo {
@@ -48,11 +48,11 @@
 <div id="app"></div>
 
 <div class="codigo"><span class="marca">gabrielkott.github.io</span>
-<span class="num">238</span>  <span class="kw">def</span> <span class="fn">build_lily</span>(points, axis, light, dark, spin):
-<span class="num">239</span>      frame = flower_frame(axis, spin)
-<span class="num">240</span>      <span class="kw">for</span> petal <span class="kw">in</span> range(<span class="num">6</span>):
-<span class="num">241</span>          points.add(petal_grid(frame, petal), <span class="fn">word</span>=<span class="fn">"lírio"</span>)
-<span class="num">242</span>      points.stamens(frame, tip=<span class="fn">"pólen"</span>)</div>
+<span class="num">238</span>  <span class="kw">function</span> <span class="fn">buildLily</span>(points, axis, spin) {
+<span class="num">239</span>    <span class="kw">const</span> frame = flowerFrame(axis, spin);
+<span class="num">240</span>    <span class="kw">for</span> (<span class="kw">let</span> petal = <span class="num">0</span>; petal &lt; <span class="num">6</span>; petal++)
+<span class="num">241</span>      points.add(petalGrid(frame, petal), <span class="fn">"lírio"</span>);
+<span class="num">242</span>    points.stamens(frame, <span class="fn">"pólen"</span>); }</div>
 
 <div class="bilhete" id="bilhete">
   <div class="frase">lírios para meu delírio</div>
@@ -65,338 +65,596 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-/* ---------- cena ---------- */
+/* ============ cena ============ */
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
-scene.background = null; // fundo vem do CSS (vinheta)
 const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 100);
-camera.position.set(0, 1.6, innerWidth/innerHeight < 0.8 ? 13.5 : 9.5);
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+const PORTRAIT = () => innerWidth/innerHeight < 0.8;
+camera.position.set(3.2, 2.2, PORTRAIT() ? 15.5 : 11.5);
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 app.appendChild(renderer.domElement);
-
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.1, 0);
+controls.target.set(0, -0.6, 0);
 controls.enableDamping = true;
-controls.autoRotate = true;
-controls.autoRotateSpeed = 0.7;
-controls.minDistance = 2.2;
-controls.maxDistance = 16;
+controls.minDistance = 1.6;
+controls.maxDistance = 22;
+let dragging = false;
+controls.addEventListener('start', ()=> dragging = true);
+controls.addEventListener('end', ()=> setTimeout(()=> dragging = false, 3000));
 
-/* ---------- atlas de palavras ---------- */
-const WORDS = ['lírio','rosa','papel','laço','folha','morpho','caule','amor'];
-const W = Object.fromEntries(WORDS.map((w,i)=>[w,i]));
+/* ============ utilidades (espelham o código original) ============ */
+const TAU = Math.PI*2, GOLDEN = Math.PI*(3-Math.sqrt(5));
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smoothstep = (lo,hi,x)=>{ const t = clamp01((x-lo)/(hi-lo)); return t*t*(3-2*t); };
+const lerp = (a,b,t)=> a+(b-a)*t;
+const V3 = (x,y,z)=> new THREE.Vector3(x,y,z);
+const C = h => new THREE.Color(h);
+function mixc(a,b,t){ return C(a).lerp(C(b), clamp01(t)); }
+let seed = 4;
+function rng(){ seed = (seed*1664525 + 1013904223) >>> 0; return seed/4294967296; }
+const rand = (a=1,b)=> b===undefined ? rng()*a : a+rng()*(b-a);
+function direction(polar, azimuth){
+  return V3(Math.sin(polar)*Math.sin(azimuth), Math.cos(polar), Math.sin(polar)*Math.cos(azimuth));
+}
+function flowerFrame(axis, spin){
+  const ref = Math.abs(axis.y) > 0.9 ? V3(0,0,1) : V3(0,1,0);
+  const side = V3(0,0,0).crossVectors(ref, axis).normalize();
+  const other = V3(0,0,0).crossVectors(side, axis);
+  const c = Math.cos(spin), s = Math.sin(spin);
+  return {
+    x: side.clone().multiplyScalar(c).add(other.clone().multiplyScalar(s)),
+    y: axis.clone(),
+    z: other.clone().multiplyScalar(c).add(side.clone().multiplyScalar(-s))
+  };
+}
+function place(frame, origin, local){
+  return origin.clone()
+    .add(frame.x.clone().multiplyScalar(local.x))
+    .add(frame.y.clone().multiplyScalar(local.y))
+    .add(frame.z.clone().multiplyScalar(local.z));
+}
+function placeDir(frame, local){
+  return frame.x.clone().multiplyScalar(local.x)
+    .add(frame.y.clone().multiplyScalar(local.y))
+    .add(frame.z.clone().multiplyScalar(local.z)).normalize();
+}
+function interpKnots(s, knots, vals){
+  for(let i=0;i<knots.length-1;i++){
+    if(s <= knots[i+1]) return lerp(vals[i], vals[i+1], (s-knots[i])/(knots[i+1]-knots[i]));
+  }
+  return vals[vals.length-1];
+}
+function bezier(pts, n){
+  const out = [];
+  for(let i=0;i<n;i++){
+    const t = i/(n-1), u = 1-t;
+    out.push(pts[0].clone().multiplyScalar(u*u*u)
+      .add(pts[1].clone().multiplyScalar(3*u*u*t))
+      .add(pts[2].clone().multiplyScalar(3*u*t*t))
+      .add(pts[3].clone().multiplyScalar(t*t*t)));
+  }
+  return out;
+}
+
+/* ============ materiais e tokens (3 níveis, como no original) ============ */
+const MAT = { LILY:0, STAMEN:1, LEAF:2, PAPER:3, RIBBON:4, WING:5, DEW:6 };
+const TOKENS = {
+  [MAT.LILY]:   ['~;', 'lírio()', 'bloom{}lírio()'],
+  [MAT.STAMEN]: ['i;', 'ij', '01'],
+  [MAT.LEAF]:   [';,', 'folha;', 'folha()'],
+  [MAT.PAPER]:  [':;', 'papel=', 'papel[]='],
+  [MAT.RIBBON]: ['=-', 'laço()', 'laço[]'],
+  [MAT.WING]:   ['\\/', 'voa()', 'morpho{}'],
+  [MAT.DEW]:    ['o', 'o', '@'],
+};
+const NMAT = 7;
 function makeAtlas(){
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const cw = 256, ch = 128;
+  const c = document.createElement('canvas'); c.width = cw*NMAT; c.height = ch*3;
   const g = c.getContext('2d');
-  g.clearRect(0,0,1024,512);
+  g.clearRect(0,0,c.width,c.height);
   g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
-  g.font = 'bold 62px "DejaVu Sans Mono", monospace';
-  WORDS.forEach((w,i)=>{
-    const col = i % 4, row = Math.floor(i/4);
-    g.fillText(w, col*256+128, row*128+64);
-  });
+  for(let m=0;m<NMAT;m++) for(let lv=0;lv<3;lv++){
+    const word = TOKENS[m][lv];
+    let size = lv===0 ? 54 : (lv===1 ? 44 : 30);
+    g.font = `bold ${size}px "DejaVu Sans Mono", monospace`;
+    while(g.measureText(word).width > cw-14 && size > 10){ size -= 2; g.font = `bold ${size}px "DejaVu Sans Mono", monospace`; }
+    g.fillText(word, m*cw+cw/2, lv*ch+ch/2);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
   return tex;
 }
 
-/* ---------- geração dos pontos ---------- */
-const P = { pos:[], start:[], color:[], word:[], delay:[], size:[] };
-const rand = (a=1,b)=> b===undefined ? Math.random()*a : a+Math.random()*(b-a);
-const V3 = (x,y,z)=> new THREE.Vector3(x,y,z);
-
-function push(p, color, word, delay, size){
-  P.pos.push(p.x,p.y,p.z);
-  // início: rastro da borboleta (espiral vindo da esquerda) + dispersão
-  const t = Math.random();
-  const sx = -7 + t*7, sy = 2.6 - t*1.4 + Math.sin(t*9)*0.5, sz = Math.cos(t*7)*1.2;
-  P.start.push(sx+rand(-0.6,0.6), sy+rand(-0.6,0.6), sz+rand(-0.6,0.6));
+/* ============ coleta de pontos ============ */
+const P = { pos:[], posOpen:[], nrm:[], nrmOpen:[], color:[], mat:[], delay:[], bloom:[], size:[] };
+const DOME = V3(0, -0.45, 0);
+function push(p, pOpen, n, nOpen, color, material, delay, bloomDelay, size=1){
+  P.pos.push(p.x,p.y,p.z); P.posOpen.push(pOpen.x,pOpen.y,pOpen.z);
+  P.nrm.push(n.x,n.y,n.z); P.nrmOpen.push(nOpen.x,nOpen.y,nOpen.z);
   P.color.push(color.r,color.g,color.b);
-  P.word.push(word);
-  P.delay.push(delay + Math.random()*0.08);
-  P.size.push(size);
+  P.mat.push(material); P.delay.push(delay + rng()*0.06); P.bloom.push(bloomDelay); P.size.push(size);
 }
-function scatter(center, n, colorFn, word, delay, size, spread=0.02){
-  for(let i=0;i<n;i++){
-    const p = center.clone().add(V3(rand(-spread,spread),rand(-spread,spread),rand(-spread,spread)));
-    push(p, colorFn(p), word, delay, size);
-  }
-}
-const C = (hex)=> new THREE.Color(hex);
-function mixc(a,b,t){ return C(a).lerp(C(b), t); }
+function pushStatic(p, n, color, material, delay, size=1){ push(p, p, n, n, color, material, delay, 0, size); }
 
-/* papel do buquê (cone) */
-function buildPaper(){
-  const n = 22000;
-  for(let i=0;i<n;i++){
-    const t = Math.pow(Math.random(), 0.8);           // 0 = boca, 1 = ponta
-    const ang = rand(Math.PI*2);
-    let r = THREE.MathUtils.lerp(2.1, 0.30, Math.pow(t,0.92));
-    r *= 1 + 0.05*Math.sin(ang*7 + t*3);               // ondulação
-    const y = THREE.MathUtils.lerp(0.25, -2.35, t);
-    const p = V3(Math.cos(ang)*r, y, Math.sin(ang)*r);
-    const shade = 0.72 + 0.42*Math.pow(Math.abs(Math.sin(ang*4.5)),1.5) - t*0.10; // dobras do papel
-    const col = mixc(0x7c5cbf, 0xb79ced, Math.random()*0.5).multiplyScalar(shade);
-    push(p, col, W['papel'], 0.02, rand(0.9,1.15));
+/* normais de grade (diferenças finitas) */
+function gridNormals(grid, ns, nv){
+  const out = new Array(ns*nv);
+  for(let i=0;i<ns;i++) for(let j=0;j<nv;j++){
+    const i0 = Math.max(i-1,0), i1 = Math.min(i+1,ns-1), j0 = Math.max(j-1,0), j1 = Math.min(j+1,nv-1);
+    const ds = grid[i1*nv+j].clone().sub(grid[i0*nv+j]);
+    const dv = grid[i*nv+j1].clone().sub(grid[i*nv+j0]);
+    out[i*nv+j] = V3(0,0,0).crossVectors(ds, dv).normalize();
   }
-  // borda da boca (papel dobrado pra fora)
-  for(let i=0;i<1400;i++){
-    const ang = rand(Math.PI*2), t = Math.random();
-    const r = 2.1 + t*0.22, y = 0.25 - t*0.16;
-    const p = V3(Math.cos(ang)*r, y, Math.sin(ang)*r);
-    push(p, mixc(0x8e6cc8,0xcdb4f5,Math.random()*0.6), W['papel'], 0.05, rand(0.9,1.1));
-  }
+  return out;
 }
-/* laço branco */
-function buildRibbon(){
-  const y0 = -1.62, R = 0.66;
-  for(let i=0;i<900;i++){
-    const ang = rand(Math.PI*2), yy = y0 + rand(-0.09,0.09);
-    const p = V3(Math.cos(ang)*R, yy, Math.sin(ang)*R);
-    push(p, mixc(0xe9e2d8,0xffffff,Math.random()*0.7), W['laço'], 0.16, rand(0.85,1.05));
+
+/* ============ lírio (superfície, cor e abertura do original) ============ */
+const LILY_LENGTH = 1.22, PETAL_WIDTH = 0.33, SEPAL_WIDTH = 0.22;
+const KNOTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+const THETA_CLOSED = [24, 14, 4, -4, -10, -15];
+const THETA_OPEN_PETAL = [22, 38, 56, 76, 108, 158];
+const THETA_OPEN_SEPAL = [26, 43, 64, 88, 124, 176];
+function petalCurve(thetaVals, steps=64){
+  const r = [0.05], h = [0];
+  const step = LILY_LENGTH/steps;
+  for(let i=1;i<=steps;i++){
+    const th = interpKnots(i/steps, KNOTS, thetaVals) * Math.PI/180;
+    r.push(Math.max(r[i-1] + Math.sin(th)*step, 0.01));
+    h.push(h[i-1] + Math.cos(th)*step);
   }
-  for(const sgn of [-1,1]){ // voltas do laço
-    for(let i=0;i<420;i++){
-      const u = Math.random(), v = rand(-1,1);
-      const ang = sgn*(0.5 + u*0.9);
-      const p = V3(Math.sin(ang)*0.55 + sgn*0.18, y0 + v*0.13*(1-u*0.5) + u*0.05, Math.cos(ang)*0.62);
-      push(p, mixc(0xefe8de,0xffffff,Math.random()*0.7), W['laço'], 0.18, rand(0.85,1.05));
+  return { r, h, steps };
+}
+function petalSurface(s, v, width, phase){
+  const shape = Math.pow(Math.max(Math.sin(Math.PI*Math.pow(0.07+0.93*s, 0.95)), 0), 0.80);
+  const wave = 17*s + phase + 1.2*Math.sign(v);
+  let lift = (0.17*v*v - 0.055*Math.exp(-Math.pow(v/0.16,2))) * shape * width/0.29;
+  lift += 0.050*Math.sin(wave) * Math.pow(Math.abs(v), 2.5) * shape;
+  return { shape, lift };
+}
+function petalColor(s, v, kind){
+  const pal = kind==='white'
+    ? { base:0xfff2f8, blush:0xd9c8f5, deep:0x7c3abe, spot:0x46146e }
+    : { base:0xc4a4f0, blush:0x9664dc, deep:0x5c289e, spot:0x32105a };
+  const edge = 0.80 + 0.06*Math.sin(23*s + 2*Math.sign(v)) - 0.22*smoothstep(0.55, 1.0, s);
+  const blush = smoothstep(edge+0.14, edge-0.40, Math.abs(v)) * (0.25 + 0.75*smoothstep(1.04, 0.62, s));
+  let col = mixc(pal.base, pal.blush, blush);
+  const heart = Math.exp(-Math.pow(v/(0.46-0.22*s), 2)) * smoothstep(1.02, 0.50, s);
+  col.lerp(C(pal.deep), 0.80*heart);
+  const vein = 0.5 + 0.5*Math.cos(v*30*(1-0.15*s));
+  col.lerp(C(pal.deep), 0.20*Math.pow(vein,3)*blush);
+  const rib = Math.exp(-Math.pow(v/0.055,2)) * smoothstep(0.95, 0.60, s);
+  col.lerp(C(0xffffff), 0.28*rib);
+  col.lerp(C(0xffffff), 0.55*smoothstep(0.26, 0.10, s));
+  const nectar = smoothstep(0.30, 0.12, s) * Math.exp(-Math.pow(v/0.30,2));
+  col.lerp(C(0xbed854), nectar);
+  col.multiplyScalar(0.60 + 0.40*smoothstep(0.0, 0.20, s));
+  return { col, spot: pal.spot };
+}
+const lilyCenters = [];
+function buildLily(axis, kind, bloomDelay){
+  const frame = flowerFrame(axis, rand(TAU));
+  const origin = DOME.clone().add(axis.clone().multiplyScalar(1.80));
+  const size = rand(0.95, 1.06);
+  lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
+  const curveClosed = petalCurve(THETA_CLOSED);
+  for(let k=0;k<6;k++){
+    const isSepal = k % 2 === 1;
+    const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
+    const phase = rand(TAU);
+    const phi = TAU*k/6;
+    const curveOpen = petalCurve(isSepal ? THETA_OPEN_SEPAL : THETA_OPEN_PETAL);
+    const ns = 56, nv = 26;
+    // sardas (freckles)
+    const freckles = [];
+    const nf = isSepal ? 30 : 46;
+    for(let f=0;f<nf;f++) freckles.push({ s: 0.16+0.48*Math.pow(rng(),0.9), v: rand(-0.7,0.7), sz: rand(0.010,0.018) });
+    const gridC = [], gridO = [], cols = [];
+    for(let i=0;i<ns;i++){
+      const s = i/(ns-1);
+      for(let j=0;j<nv;j++){
+        const v = -1 + 2*j/(nv-1);
+        const { shape, lift } = petalSurface(s, v, width, phase);
+        let { col, spot } = petalColor(s, v, kind);
+        let bump = 0;
+        for(const f of freckles){
+          const ds = (s-f.s)*LILY_LENGTH/1.5, dv = (v-f.v)*width;
+          bump = Math.max(bump, Math.exp(-(ds*ds+dv*dv)/(f.sz*f.sz)));
+        }
+        const liftB = lift + 0.014*bump;
+        col.lerp(C(spot), 0.92*Math.min(1.25*bump, 1));
+        cols.push(col);
+        const mk = (curve, bloomF)=>{
+          const idx = Math.min(Math.round(s*curve.steps), curve.steps);
+          const th = interpKnots(s, KNOTS, curve===curveClosed ? THETA_CLOSED : (isSepal?THETA_OPEN_SEPAL:THETA_OPEN_PETAL)) * Math.PI/180;
+          const radial = curve.r[idx] - liftB*Math.cos(th);
+          const height = curve.h[idx] + liftB*Math.sin(th);
+          const across = v*shape*width*(0.55+0.45*bloomF);
+          const local = V3(radial*Math.cos(phi) - across*Math.sin(phi), height, radial*Math.sin(phi) + across*Math.cos(phi));
+          return place(frame, origin, local.multiplyScalar(size));
+        };
+        gridC.push(mk(curveClosed, 0));
+        gridO.push(mk(curveOpen, 1));
+      }
     }
-  }
-}
-/* caule */
-function buildStem(to){
-  const from = V3(to.x*0.25, 0.1, to.z*0.25);
-  const n = 170;
-  for(let i=0;i<n;i++){
-    const t = Math.random();
-    const p = from.clone().lerp(to, t);
-    p.x += rand(-0.035,0.035); p.z += rand(-0.035,0.035);
-    push(p, mixc(0x2e7d46,0x4caf6d,Math.random()*0.6), W['caule'], 0.30, rand(0.8,1.0));
-  }
-}
-/* folha */
-function buildLeaf(center, dir, len=0.85){
-  const n = 520;
-  const side = V3(-dir.z, 0, dir.x).normalize();
-  for(let i=0;i<n;i++){
-    const u = Math.random(), v = rand(-1,1);
-    const wdt = 0.20*Math.sin(Math.PI*Math.min(u*1.15,1));
-    const p = center.clone()
-      .add(dir.clone().multiplyScalar(u*len))
-      .add(side.clone().multiplyScalar(v*wdt));
-    p.y += -0.22*u*u + 0.05*Math.cos(v*2.2);
-    push(p, mixc(0x2f8f4e,0x57b96e,Math.random()*0.6), W['folha'], 0.45, rand(0.85,1.05));
-  }
-}
-/* lírio: 6 pétalas + estames laranja */
-function buildLily(center, axis, kind, scale=1){
-  const up = axis.clone().normalize();
-  const ref = Math.abs(up.y) > 0.9 ? V3(1,0,0) : V3(0,1,0);
-  const u1 = V3(0,0,0).crossVectors(ref, up).normalize();
-  const u2 = V3(0,0,0).crossVectors(up, u1).normalize();
-  const baseCol = kind==='white' ? 0xf6f2ee : 0x9b6dd6;
-  const blushCol = kind==='white' ? 0xd9c8f5 : 0xc9a2f2;
-  const tipCol = kind==='white' ? 0xffffff : 0xb388e8;
-  const spin = rand(Math.PI*2);
-  for(let petal=0; petal<6; petal++){
-    const a = spin + petal*Math.PI/3;
-    const dir = u1.clone().multiplyScalar(Math.cos(a)).add(u2.clone().multiplyScalar(Math.sin(a)));
-    const side = u1.clone().multiplyScalar(-Math.sin(a)).add(u2.clone().multiplyScalar(Math.cos(a)));
-    const n = 1150;
-    for(let i=0;i<n;i++){
-      const u = Math.pow(Math.random(), 0.75);            // base -> ponta
-      const v = rand(-1,1);
-      const wdt = 0.30*scale*Math.sin(Math.PI*Math.pow(u,0.8))* (1-Math.abs(v)*0.15);
-      const curl = -0.55*scale*u*u;                        // pétala dobra pra trás
-      const cup = 0.10*scale*(1-Math.abs(v));
-      const p = center.clone()
-        .add(dir.clone().multiplyScalar(u*1.05*scale))
-        .add(side.clone().multiplyScalar(v*wdt))
-        .add(up.clone().multiplyScalar(curl + cup + 0.06*scale));
-      let col = mixc(baseCol, tipCol, u*0.7);
-      if(Math.abs(v) < 0.28) col = col.lerp(C(blushCol), 0.55*(1-Math.abs(v)/0.28)); // faixa central
-      // luz: pétala voltada pra luz (cima-esquerda) fica mais clara; nervura central brilha
-      const light = 0.78 + 0.30*Math.max(0, dir.y*0.6 - dir.x*0.35) + 0.14*(1-Math.abs(v));
-      col.multiplyScalar(light * (0.92 + 0.16*Math.random()));
-      push(p, col, W['lírio'], 0.55, rand(0.9,1.15));
+    const nC = gridNormals(gridC, ns, nv), nO = gridNormals(gridO, ns, nv);
+    for(let i=0;i<ns*nv;i++){
+      // orienta a normal pra fora da flor
+      const outward = gridO[i].clone().sub(origin);
+      if(nO[i].dot(outward) < 0){ nO[i].negate(); nC[i].negate(); }
+      push(gridC[i], gridO[i], nC[i], nO[i], cols[i], MAT.LILY, 0.42, bloomDelay, rand(0.92,1.08));
     }
-  }
-  // estames com pontas laranja
-  for(let s=0;s<6;s++){
-    const a = spin + s*Math.PI/3 + 0.3;
-    const dir = u1.clone().multiplyScalar(Math.cos(a)).add(u2.clone().multiplyScalar(Math.sin(a)));
-    for(let i=0;i<26;i++){
-      const t = i/25;
-      const p = center.clone()
-        .add(dir.clone().multiplyScalar(0.16*scale*t))
-        .add(up.clone().multiplyScalar(0.34*scale*t - 0.1*scale*t*t));
-      push(p, C(0xf3e9d2), W['lírio'], 0.6, 0.55);
-      if(i>20) scatter(p, 3, ()=>C(0xe8762b), W['lírio'], 0.6, 0.7, 0.03);
-    }
-  }
-  scatter(center.clone().add(up.clone().multiplyScalar(0.05)), 60, ()=>mixc(0xf7e8b0,0xffffff,Math.random()), W['lírio'], 0.6, 0.7, 0.05);
-}
-/* rosa: anéis de pétalas */
-function buildRose(center, axis, scale=1){
-  const up = axis.clone().normalize();
-  const ref = Math.abs(up.y) > 0.9 ? V3(1,0,0) : V3(0,1,0);
-  const u1 = V3(0,0,0).crossVectors(ref, up).normalize();
-  const u2 = V3(0,0,0).crossVectors(up, u1).normalize();
-  const spin = rand(Math.PI*2);
-  const rings = [ {r:0.16, n:5, tilt:0.25, h:0.16}, {r:0.34, n:7, tilt:0.55, h:0.09}, {r:0.54, n:9, tilt:0.95, h:0.0} ];
-  for(const ring of rings){
-    for(let k=0;k<ring.n;k++){
-      const a = spin + k/ring.n*Math.PI*2 + ring.r*3;
-      const dir = u1.clone().multiplyScalar(Math.cos(a)).add(u2.clone().multiplyScalar(Math.sin(a)));
-      const side = u1.clone().multiplyScalar(-Math.sin(a)).add(u2.clone().multiplyScalar(Math.cos(a)));
-      const petalC = center.clone().add(dir.clone().multiplyScalar(ring.r*scale)).add(up.clone().multiplyScalar(ring.h*scale));
-      const n = 200;
-      for(let i=0;i<n;i++){
-        const u = Math.random(), v = rand(-1,1);
-        const wdt = 0.20*scale*Math.sin(Math.PI*Math.min(u*1.2,1));
-        const p = petalC.clone()
-          .add(dir.clone().multiplyScalar(u*0.30*scale*Math.cos(ring.tilt)))
-          .add(side.clone().multiplyScalar(v*wdt))
-          .add(up.clone().multiplyScalar(u*0.30*scale*Math.sin(ring.tilt) - 0.10*scale*u*u + 0.05*scale*(1-Math.abs(v))));
-        const col = mixc(0xc93a63, 0xf28bb0, u*0.75 + Math.random()*0.25).multiplyScalar(0.85+0.3*Math.random());
-        push(p, col, W['rosa'], 0.58, rand(0.9,1.12));
+    // gotas de orvalho
+    for(let dI=0; dI<4; dI++){
+      const atS = rand(0.34,0.90), atV = rand(-0.75,0.75), radius = rand(0.016,0.034);
+      const { shape, lift } = petalSurface(atS, atV, width, phase);
+      const n = 7;
+      for(let aI=0;aI<n;aI++) for(let bI=0;bI<n;bI++){
+        const a = -1+2*aI/(n-1), b = -1+2*bI/(n-1);
+        if(Math.hypot(a,b) > 1) continue;
+        const dome = Math.sqrt(Math.max(1-a*a-b*b, 0));
+        const s = Math.max(0, Math.min(1, atS + a*radius/LILY_LENGTH));
+        const across = atV*shape*width + b*radius;
+        const mkD = (curve, bloomF)=>{
+          const idx = Math.min(Math.round(s*curve.steps), curve.steps);
+          const th = interpKnots(s, KNOTS, curve===curveClosed ? THETA_CLOSED : (isSepal?THETA_OPEN_SEPAL:THETA_OPEN_PETAL)) * Math.PI/180;
+          const liftD = lift + 0.008 + 0.75*radius*dome;
+          const radial = curve.r[idx] - liftD*Math.cos(th);
+          const height = curve.h[idx] + liftD*Math.sin(th);
+          const local = V3(radial*Math.cos(phi) - across*Math.sin(phi), height, radial*Math.sin(phi) + across*Math.cos(phi));
+          return place(frame, origin, local.multiplyScalar(size));
+        };
+        let col = petalColor(atS, atV, kind).col.clone().lerp(C(0xfffaff), 0.12+0.5*smoothstep(0.2,1.0,-a));
+        col.multiplyScalar(0.74+0.26*dome);
+        const nrm = placeDir(frame, V3(a, 1.2, b));
+        push(mkD(curveClosed,0), mkD(curveOpen,1), nrm, nrm, col, MAT.DEW, 0.5, bloomDelay, 0.8);
       }
     }
   }
-  scatter(center.clone().add(up.clone().multiplyScalar(0.14*scale)), 90, ()=>mixc(0xa92c50,0xd64f78,Math.random()), W['amor'], 0.62, 0.8, 0.07*scale);
-}
-/* botões de enchimento */
-function buildBuds(){
-  for(let b=0;b<26;b++){
-    const a = rand(Math.PI*2), r = rand(0.4,1.9);
-    const c = V3(Math.cos(a)*r, rand(0.9,1.9), Math.sin(a)*r);
-    const col = [0xf6f2ee,0xc9a2f2,0xffffff,0x9b6dd6][b%4];
-    scatter(c, 110, ()=>mixc(col,0xffffff,Math.random()*0.35), W['lírio'], 0.66, 0.85, 0.11);
+  // estames + pistilo (crescem com a abertura)
+  const up = V3(0,1,0);
+  for(let k=0;k<7;k++){
+    const isPistil = k===6;
+    const ang = TAU*(k+0.5)/6;
+    const out = V3(Math.cos(ang), 0, Math.sin(ang));
+    const reach = isPistil ? 0.90 : 0.72, spread = isPistil ? 0.14 : 0.46;
+    const path = bezier([up.clone().multiplyScalar(0.05),
+      up.clone().multiplyScalar(reach*0.4).add(out.clone().multiplyScalar(0.17*spread)),
+      up.clone().multiplyScalar(reach*0.8).add(out.clone().multiplyScalar(0.38*spread)),
+      up.clone().multiplyScalar(reach).add(out.clone().multiplyScalar(spread))], 22);
+    const tubePts = [];
+    for(let i=0;i<path.length;i++){
+      const r0 = isPistil ? 0.020 : 0.013;
+      for(let j=0;j<6;j++){
+        const a = j/6*TAU;
+        tubePts.push(path[i].clone().add(V3(Math.cos(a)*r0, 0, Math.sin(a)*r0)));
+      }
+    }
+    const growC = 0.35, growO = 1.0;
+    for(const lp of tubePts){
+      const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
+      const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
+      const nrm = placeDir(frame, lp.clone().sub(path[Math.min(21, Math.floor(lp.y*20))]).add(V3(0,0.4,0)));
+      push(pC, pO, nrm, nrm, C(0xe0e2ac), MAT.STAMEN, 0.48, bloomDelay, 0.6);
+    }
+    const tip = path[path.length-1];
+    if(isPistil){
+      for(let i=0;i<160;i++){
+        const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
+        const lobes = 1 + 0.22*Math.cos(3*Math.atan2(b.z,b.x));
+        const lp = tip.clone().add(V3(b.x*0.058*lobes, b.y*0.035, b.z*0.058*lobes));
+        const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
+        const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
+        push(pC, pO, placeDir(frame,b), placeDir(frame,b), C(0x96466e), MAT.STAMEN, 0.48, bloomDelay, 0.65);
+      }
+    } else {
+      const tangent = V3(0,0,0).crossVectors(up, out);
+      for(let i=0;i<14;i++){
+        const along = -1 + 2*i/13;
+        const c = tip.clone().add(tangent.clone().multiplyScalar(0.1*along)).add(up.clone().multiplyScalar(-0.03*along*along));
+        for(let j=0;j<7;j++){
+          const a = j/7*TAU, rr = 0.016 + 0.024*Math.sin(Math.PI*(along+1)/2);
+          const lp = c.clone().add(V3(Math.cos(a)*rr, Math.sin(a)*rr*0.6, Math.sin(a)*rr));
+          const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
+          const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
+          push(pC, pO, placeDir(frame, V3(Math.cos(a),0.3,Math.sin(a))), placeDir(frame, V3(Math.cos(a),0.3,Math.sin(a))), C(0xa43c10), MAT.STAMEN, 0.48, bloomDelay, 0.65);
+        }
+      }
+    }
   }
 }
 
-buildPaper(); buildRibbon();
-const blooms = [
-  { kind:'lily-white',  p:V3( 0.00, 1.90,  0.15), s:1.18 },
-  { kind:'lily-purple', p:V3(-1.25, 1.50,  0.55), s:1.08 },
-  { kind:'lily-purple', p:V3( 1.30, 1.55,  0.45), s:1.08 },
-  { kind:'lily-white',  p:V3(-0.78, 1.18,  1.05), s:0.98 },
-  { kind:'lily-white',  p:V3( 0.88, 1.12,  1.00), s:0.98 },
-  { kind:'lily-purple', p:V3(-1.55, 1.05, -0.35), s:1.0 },
-  { kind:'lily-white',  p:V3( 1.60, 1.02, -0.30), s:1.0 },
-  { kind:'lily-purple', p:V3( 0.10, 1.35, -0.85), s:0.98 },
-  { kind:'lily-white',  p:V3(-0.15, 1.08,  0.55), s:0.88 },
-  { kind:'lily-purple', p:V3( 0.55, 1.65, -0.45), s:0.9 },
-];
-for(const b of blooms){
-  buildStem(b.p.clone().add(V3(0,-0.15,0)));
-  const axis = V3(b.p.x*0.35, 1, b.p.z*0.35).normalize();
-  if(b.kind==='rose') buildRose(b.p, axis, b.s);
-  else buildLily(b.p, axis, b.kind==='lily-white' ? 'white' : 'purple', b.s);
+/* ============ folhas (casca do domo + folhas individuais) ============ */
+function buildLeaves(lilyDirs){
+  const count = 5200;
+  for(let i=0;i<count;i++){
+    const hgt = 1 - 2*(i+0.5)/count;
+    if(hgt < -0.37) continue;
+    const turn = GOLDEN*i, ring = Math.sqrt(1-hgt*hgt);
+    const d = V3(ring*Math.sin(turn), hgt, ring*Math.cos(turn));
+    if(lilyDirs.some(a => d.dot(a) > Math.cos(0.30))) continue;
+    const polar = Math.acos(hgt);
+    const tone = 0.28 + 0.22*Math.sin(9*turn+14*polar)*Math.sin(17*polar-4*turn);
+    const col = mixc(0x102e1a, 0x689e4a, tone).multiplyScalar(0.62);
+    pushStatic(DOME.clone().add(d.clone().multiplyScalar(1.56)), d, col, MAT.LEAF, 0.30, rand(0.85,1.0));
+  }
+  for(let k=0;k<26;k++){
+    const az = TAU*(k+rand(-0.3,0.3))/26;
+    const axis = direction(rand(58,86)*Math.PI/180, az);
+    if(lilyDirs.some(a => a.dot(axis) > Math.cos(0.36))) continue;
+    let side = V3(0,0,0).crossVectors(axis, V3(0,1,0)).normalize();
+    side = side.clone().add(V3(0,0,0).crossVectors(axis, side).multiplyScalar(rand(-0.5,0.5))).normalize();
+    const back = V3(0,0,0).crossVectors(side, axis);
+    const length = rand(0.95,1.25), width = rand(0.13,0.19);
+    const ns = 26, nv = 9, grid = [], cols = [];
+    for(let i=0;i<ns;i++){
+      const s = i/(ns-1);
+      const w = width*Math.pow(Math.sin(Math.PI*Math.pow(s,0.8)), 0.8);
+      for(let j=0;j<nv;j++){
+        const v = -1+2*j/(nv-1);
+        const p = DOME.clone().add(axis.clone().multiplyScalar(1.45+length*s))
+          .add(side.clone().multiplyScalar(w*v))
+          .add(back.clone().multiplyScalar(0.22*s*s + 0.05*Math.abs(v)));
+        grid.push(p);
+        const tone = clamp01(0.35 + 0.45*s - 0.35*Math.exp(-Math.pow(v/0.22,2)) + rand(-0.1,0.1));
+        cols.push(mixc(0x102e1a, 0x689e4a, tone));
+      }
+    }
+    const nrms = gridNormals(grid, ns, nv);
+    for(let i=0;i<grid.length;i++){
+      if(nrms[i].dot(grid[i].clone().sub(DOME)) < 0) nrms[i].negate();
+      pushStatic(grid[i], nrms[i], cols[i], MAT.LEAF, 0.34, rand(0.85,1.05));
+    }
+  }
 }
-buildLeaf(V3(-0.9,0.55,0.7), V3(-0.8,0.15,0.45).normalize());
-buildLeaf(V3( 0.95,0.5,0.65), V3( 0.85,0.1,0.4).normalize());
-buildLeaf(V3(-0.5,0.35,-0.9), V3(-0.5,0.2,-0.8).normalize());
-buildLeaf(V3( 0.6,0.4,-0.85), V3( 0.55,0.15,-0.75).normalize());
-buildBuds();
 
-/* ---------- material dos pontos ---------- */
-const count = P.word.length;
+/* ============ papel (2 camadas com dobras, perfil do original) ============ */
+function buildPaper(){
+  const stops = [0, 0.10, 0.16, 0.50, 0.78, 1.0, 1.2];
+  const radii = [0.95, 0.42, 0.36, 1.34, 2.16, 2.76, 3.18];
+  const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
+  const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
+  layers.forEach((L, layer)=>{
+    const na = 190, ns = 120;
+    const grid = [], cols = [];
+    for(let i=0;i<ns;i++){
+      const s = i/(ns-1);
+      for(let j=0;j<na;j++){
+        const a = j/na*TAU;
+        const wedge = Math.abs(((a/TAU*L.corners + L.turn) % 1)*2 - 1);
+        const q = s*(0.84 + (0.25-0.05*layer)*Math.pow(wedge,1.2));
+        const fold = Math.sin(a*L.corners*3 + 1.4*layer) + 0.5*Math.sin(a*L.corners*5 + 2.0);
+        let r = interpKnots(q, stops, radii) + L.gap*smoothstep(0.2,0.8,q);
+        r *= 1 + 0.040*fold*smoothstep(0.02,0.35,q)*(1-0.45*q) + 0.05*fold*smoothstep(0.12,0.0,q);
+        const y = interpKnots(q, stops, heights) - 0.10*layer*smoothstep(0.3,0.9,q);
+        grid.push(V3(r*Math.sin(a), y, r*Math.cos(a)));
+        let tone = 0.62 + 0.10*fold + 0.22*smoothstep(0.35,1.0,s) - 0.45*Math.exp(-Math.pow((q-0.14)/0.06,2));
+        let col = mixc(0x5e439e, 0xb79ced, tone);
+        col.lerp(C(0xf3e8ff), 0.75*smoothstep(0.975, 0.99, s));
+        cols.push(col);
+      }
+    }
+    const nrms = gridNormals(grid, ns, na);
+    for(let i=0;i<grid.length;i++){
+      const out = V3(grid[i].x, 0, grid[i].z);
+      if(nrms[i].dot(out) < 0) nrms[i].negate();
+      pushStatic(grid[i], nrms[i], cols[i], MAT.PAPER, 0.04, rand(0.9,1.1));
+    }
+  });
+}
+
+/* ============ laço ============ */
+function buildRibbon(){
+  const na = 90, nh = 10;
+  const grid = [], cols = [];
+  for(let i=0;i<nh;i++){
+    const h = -1 + 2*i/(nh-1);
+    for(let j=0;j<na;j++){
+      const a = j/na*TAU;
+      const r = 0.44 + 0.03*Math.cos(h*2.5);
+      grid.push(V3(r*Math.sin(a), -4.22 + 0.17*h, r*Math.cos(a)));
+      cols.push(mixc(0xb0787c, 0xffecde, 0.80 + 0.2*Math.sin(h*9)));
+    }
+  }
+  let nrms = gridNormals(grid, nh, na);
+  for(let i=0;i<grid.length;i++){
+    if(nrms[i].dot(V3(grid[i].x,0,grid[i].z)) < 0) nrms[i].negate();
+    pushStatic(grid[i], nrms[i], cols[i], MAT.RIBBON, 0.14, rand(0.85,1.0));
+  }
+  const front = V3(0, -4.20, 0.52);
+  for(const sign of [-1,1]){
+    const loop = bezier([V3(0,0,0), V3(sign*0.85,0.80,0.16), V3(sign*1.45,-0.25,0.20), V3(0,0,0.10)], 40);
+    const tail = bezier([V3(0,0,0.05), V3(sign*0.20,-0.35,0.22), V3(sign*0.28,-0.75,0.20), V3(sign*0.62,-1.22,0.30)], 30);
+    for(const [path, width, isLoop] of [[loop,0.17,true],[tail,0.13,false]]){
+      const nv = 8, g2 = [], c2 = [];
+      path.forEach((c, ci)=>{
+        const t = ci/(path.length-1);
+        const tangent = path[Math.min(ci+1,path.length-1)].clone().sub(path[Math.max(ci-1,0)]).normalize();
+        const flat = V3(0,0,0).crossVectors(tangent, V3(0,0,1)).normalize();
+        const across = flat.multiplyScalar(0.75).add(V3(0,0,0.66)).normalize();
+        const pinch = isLoop ? smoothstep(1.0, 0.7, t) : 1;
+        const w = width*(0.35 + 0.65*smoothstep(0,0.3,t)*pinch);
+        for(let j=0;j<nv;j++){
+          const v = -1+2*j/(nv-1);
+          g2.push(front.clone().add(c).add(across.clone().multiplyScalar(w*v)));
+          c2.push(mixc(0xb0787c, 0xffecde, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
+        }
+      });
+      const n2 = gridNormals(g2, path.length, nv);
+      for(let i=0;i<g2.length;i++) pushStatic(g2[i], n2[i], c2[i], MAT.RIBBON, 0.16, rand(0.85,1.0));
+    }
+  }
+  for(let i=0;i<500;i++){
+    const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
+    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0xffecde), MAT.RIBBON, 0.16, 0.85);
+  }
+}
+
+/* ============ arranjo: anéis de lírios no domo ============ */
+const LILY_RINGS = [ [3, 27, 30], [6, 70, 0] ];
+const lilyDirs = [];
+for(const [count, polar, turn] of LILY_RINGS){
+  for(let k=0;k<count;k++){
+    lilyDirs.push(direction((polar + rand(-3,3))*Math.PI/180, TAU*k/count + (turn + rand(-4,4))*Math.PI/180));
+  }
+}
+buildPaper();
+buildRibbon();
+buildLeaves(lilyDirs);
+lilyDirs.forEach((axis, i)=>{
+  buildLily(axis, i % 2 === 0 ? 'white' : 'purple', 0.55 + i*0.05);
+});
+
+/* ============ geometria e shader ============ */
+const count = P.mat.length;
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3));
-geo.setAttribute('aStart', new THREE.Float32BufferAttribute(P.start, 3));
+geo.setAttribute('aPosOpen', new THREE.Float32BufferAttribute(P.posOpen, 3));
+geo.setAttribute('aNormal', new THREE.Float32BufferAttribute(P.nrm, 3));
+geo.setAttribute('aNormalOpen', new THREE.Float32BufferAttribute(P.nrmOpen, 3));
 geo.setAttribute('aColor', new THREE.Float32BufferAttribute(P.color, 3));
-geo.setAttribute('aWord', new THREE.Float32BufferAttribute(P.word, 1));
+geo.setAttribute('aMat', new THREE.Float32BufferAttribute(P.mat, 1));
 geo.setAttribute('aDelay', new THREE.Float32BufferAttribute(P.delay, 1));
+geo.setAttribute('aBloom', new THREE.Float32BufferAttribute(P.bloom, 1));
 geo.setAttribute('aSize', new THREE.Float32BufferAttribute(P.size, 1));
 
 const uniforms = {
-  uTime:{ value:0 }, uProgress:{ value:0 },
-  uAtlas:{ value:makeAtlas() }, uPixelRatio:{ value:renderer.getPixelRatio() }
+  uTime:{ value:0 }, uProgress:{ value:0 }, uBloom:{ value:0 },
+  uAtlas:{ value:makeAtlas() }, uPixelRatio:{ value:renderer.getPixelRatio() },
+  uScale:{ value: innerHeight*0.5 }
 };
 const mat = new THREE.ShaderMaterial({
   uniforms, transparent:true, depthWrite:true,
   vertexShader:`
-    attribute vec3 aStart; attribute vec3 aColor;
-    attribute float aWord; attribute float aDelay; attribute float aSize;
-    uniform float uTime; uniform float uProgress; uniform float uPixelRatio;
-    varying vec3 vColor; varying float vWord; varying float vFade;
+    attribute vec3 aPosOpen; attribute vec3 aNormal; attribute vec3 aNormalOpen;
+    attribute vec3 aColor; attribute float aMat; attribute float aDelay;
+    attribute float aBloom; attribute float aSize;
+    uniform float uTime; uniform float uProgress; uniform float uBloom;
+    uniform float uPixelRatio; uniform float uScale;
+    varying vec3 vColor; varying float vMat; varying float vFade; varying float vPx;
     float ease(float t){ return 1.0 - pow(1.0-t, 3.0); }
     void main(){
+      float bloomLocal = aBloom > 0.0 ? clamp((uBloom - (aBloom-0.55)*0.6) / 0.45, 0.0, 1.0) : 1.0;
+      bloomLocal = ease(bloomLocal);
+      vec3 target = mix(position, aPosOpen, bloomLocal);
+      vec3 nrm = normalize(mix(aNormal, aNormalOpen, bloomLocal));
       float local = clamp((uProgress - aDelay) / 0.30, 0.0, 1.0);
       float e = ease(local);
-      vec3 p = mix(aStart, position, e);
-      float wob = (1.0-e) * 0.35;
+      vec3 start = target + vec3(
+        sin(aDelay*91.0)*4.5 - 3.5,
+        2.2 + cos(aDelay*57.0)*2.0,
+        sin(aDelay*73.0)*3.0);
+      vec3 p = mix(start, target, e);
+      float wob = (1.0-e) * 0.4;
       p.x += sin(uTime*2.1 + aDelay*40.0) * wob;
       p.y += cos(uTime*1.7 + aDelay*31.0) * wob;
-      p.y += sin(uTime*0.9 + position.x*1.5 + position.z*1.2) * 0.012 * e; // respiro
-      vColor = aColor; vWord = aWord; vFade = smoothstep(0.0, 0.12, local);
+      p.y += sin(uTime*0.8 + target.x*1.4 + target.z*1.1) * 0.02 * e; // respiro
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      gl_PointSize = aSize * uPixelRatio * (140.0 / -mv.z);
+      vec3 viewDir = normalize(-mv.xyz);
+      vec3 nView = normalize(normalMatrix * nrm);
+      vec3 keyL = normalize(vec3(-0.50, 0.68, 0.54));
+      vec3 rimL = normalize(vec3(0.80, 0.35, 0.10));
+      float diff = max(dot(nView, keyL), 0.0);
+      float rim = pow(1.0 - abs(dot(nView, viewDir)), 2.0) * max(dot(nView, rimL), 0.0);
+      float outline = mix(0.55, 1.0, smoothstep(0.0, 0.35, abs(dot(nView, viewDir))));
+      float shade = (0.38 + 0.72*diff + 0.38*rim) * 1.22 * outline;
+      vColor = aColor * shade;
+      vMat = aMat; vFade = smoothstep(0.0, 0.10, local);
+      float px = aSize * uPixelRatio * (uScale / -mv.z) * 0.16;
+      vPx = px;
+      gl_PointSize = clamp(px, 1.0, 220.0);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader:`
     uniform sampler2D uAtlas;
-    varying vec3 vColor; varying float vWord; varying float vFade;
+    varying vec3 vColor; varying float vMat; varying float vFade; varying float vPx;
     void main(){
-      float col = mod(vWord, 4.0);
-      float row = floor(vWord / 4.0);
-      vec2 uv = vec2((col + gl_PointCoord.x) / 4.0, 1.0 - (row + gl_PointCoord.y) / 4.0);
+      float level = vPx < 15.0 ? 0.0 : (vPx < 42.0 ? 1.0 : 2.0);
+      vec2 uv = vec2((vMat + gl_PointCoord.x) / ${NMAT}.0, 1.0 - (level + gl_PointCoord.y) / 3.0);
       vec4 tex = texture2D(uAtlas, uv);
-      if(tex.a < 0.35) discard;
+      if(tex.a < 0.32) discard;
       gl_FragColor = vec4(vColor, tex.a * vFade);
     }`
 });
-const points = new THREE.Points(geo, mat);
-scene.add(points);
+const bouquet = new THREE.Points(geo, mat);
+scene.add(bouquet);
 
-/* ---------- borboleta ---------- */
-function wingTexture(){
-  const c = document.createElement('canvas'); c.width=256; c.height=256;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(30,128,10, 150,128,190);
-  grad.addColorStop(0,'#7db4ff'); grad.addColorStop(0.55,'#2f6fe4'); grad.addColorStop(1,'#173a8f');
-  g.fillStyle = grad;
-  g.beginPath(); g.ellipse(140,110,120,80,0,0,Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(120,190,90,55,0,0,Math.PI*2); g.fill();
-  g.fillStyle='rgba(255,255,255,0.55)';
-  g.font='bold 20px monospace'; g.textAlign='center';
-  g.fillText('morpho',140,110); g.fillText('fly',120,195);
-  const tex = new THREE.CanvasTexture(c); return tex;
+/* ============ borboleta morpho (pontos, como no original) ============ */
+function buildWing(sign){
+  const pts = [], cols = [];
+  const ns = 26, nv = 16;
+  for(let i=0;i<ns;i++){
+    const s = i/(ns-1);
+    for(let j=0;j<nv;j++){
+      const v = -1 + 2*j/(nv-1);
+      const upper = v > -0.15;
+      const span = upper ? 0.62 : 0.44;
+      const wdt = span*Math.sin(Math.PI*Math.pow(s,0.75)) * (upper ? 1 : 0.8);
+      const x = sign*(0.05 + s*0.62);
+      const y = (upper ? 0.16 : -0.20) + v*wdt*0.55 + 0.10*Math.sin(s*2.4);
+      const z = 0.06*Math.sin(s*3.0)*(1-Math.abs(v));
+      pts.push(x,y,z);
+      const edge = Math.pow(Math.abs(v), 2.2);
+      let col = mixc(0x1a78f6, 0x78deff, 1-s*0.7);
+      col.lerp(C(0x162254), edge*0.85);
+      cols.push(col.r, col.g, col.b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
+  g.setAttribute('aColor', new THREE.Float32BufferAttribute(cols,3));
+  const m = new THREE.ShaderMaterial({
+    uniforms:{ uAtlas:uniforms.uAtlas, uPixelRatio:uniforms.uPixelRatio, uScale:uniforms.uScale },
+    transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:`
+      attribute vec3 aColor; uniform float uPixelRatio; uniform float uScale;
+      varying vec3 vColor; varying float vPx;
+      void main(){
+        vColor = aColor;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        float px = uPixelRatio * (uScale / -mv.z) * 0.13;
+        vPx = px;
+        gl_PointSize = clamp(px, 1.0, 160.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`
+      uniform sampler2D uAtlas; varying vec3 vColor; varying float vPx;
+      void main(){
+        float level = vPx < 15.0 ? 0.0 : (vPx < 42.0 ? 1.0 : 2.0);
+        vec2 uv = vec2((5.0 + gl_PointCoord.x) / ${NMAT}.0, 1.0 - (level + gl_PointCoord.y) / 3.0);
+        vec4 tex = texture2D(uAtlas, uv);
+        if(tex.a < 0.32) discard;
+        gl_FragColor = vec4(vColor, tex.a);
+      }`
+  });
+  return new THREE.Points(g, m);
 }
 const butterfly = new THREE.Group();
-const wingMat = new THREE.MeshBasicMaterial({ map:wingTexture(), transparent:true, side:THREE.DoubleSide, alphaTest:0.08 });
-const wingGeo = new THREE.PlaneGeometry(0.62, 0.62);
-wingGeo.translate(0.31, 0, 0);
-const wingR = new THREE.Mesh(wingGeo, wingMat);
-const wingL = new THREE.Mesh(wingGeo, wingMat);
-wingL.scale.x = -1;
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.3, 3, 8), new THREE.MeshBasicMaterial({ color:0x1c2440 }));
-body.rotation.x = Math.PI/2.4;
+const wingR = buildWing(1), wingL = buildWing(-1);
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.34, 3, 8), new THREE.MeshBasicMaterial({ color:0x1c2440 }));
+body.rotation.x = Math.PI/2.3;
 butterfly.add(wingR, wingL, body);
-butterfly.scale.setScalar(1.15);
+butterfly.scale.setScalar(1.35);
 scene.add(butterfly);
 
-/* rastro da borboleta */
-const TRAIL = 260;
-const trailPos = new Float32Array(TRAIL*3);
-const trailBirth = new Float32Array(TRAIL).fill(-10);
+/* poeira do rastro */
+const TRAIL = 320;
+const trailPos = new Float32Array(TRAIL*3), trailBirth = new Float32Array(TRAIL).fill(-10);
 const trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos,3));
 trailGeo.setAttribute('aBirth', new THREE.BufferAttribute(trailBirth,1));
 const trailMat = new THREE.ShaderMaterial({
-  uniforms:{ uTime:uniforms.uTime, uPixelRatio:uniforms.uPixelRatio },
+  uniforms:{ uTime:uniforms.uTime, uPixelRatio:uniforms.uPixelRatio, uScale:uniforms.uScale },
   transparent:true, depthWrite:false,
   vertexShader:`
-    attribute float aBirth; uniform float uTime; uniform float uPixelRatio; varying float vA;
+    attribute float aBirth; uniform float uTime; uniform float uPixelRatio; uniform float uScale; varying float vA;
     void main(){
       float age = uTime - aBirth;
-      vA = clamp(1.0 - age/2.6, 0.0, 1.0);
+      vA = clamp(1.0 - age/2.8, 0.0, 1.0);
       vec4 mv = modelViewMatrix * vec4(position,1.0);
-      gl_PointSize = (2.0 + age*2.2) * uPixelRatio * (60.0 / -mv.z);
+      gl_PointSize = clamp((0.5 + age*0.5) * uPixelRatio * (uScale / -mv.z) * 0.06, 1.0, 60.0);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader:`
@@ -404,75 +662,92 @@ const trailMat = new THREE.ShaderMaterial({
     void main(){
       vec2 d = gl_PointCoord - 0.5;
       if(dot(d,d) > 0.25) discard;
-      gl_FragColor = vec4(0.85, 0.9, 1.0, vA*0.8);
+      gl_FragColor = vec4(0.59, 0.89, 1.0, vA*0.75);
     }`
 });
 scene.add(new THREE.Points(trailGeo, trailMat));
 let trailIdx = 0;
 
-/* ---------- animação ---------- */
+/* ============ animação (loop de 11s, closeups, intro) ============ */
 const clock = new THREE.Clock();
 let formed = false;
+const LOOP = 11.0, INTRO = 4.0;
+const CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88];
+const closeupTarget = lilyCenters[1] || V3(0,1.5,0);
+const baseTarget = V3(0, -0.6, 0);
 function animate(){
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
   uniforms.uTime.value = t;
-  const prog = Math.min(t / 7.5, 1);                    // formação em ~7,5s
-  uniforms.uProgress.value = prog;
-  if(prog >= 1 && !formed){
+  uniforms.uProgress.value = Math.min(t/6.5, 1);
+  uniforms.uBloom.value = smoothstep(2.2, 7.5, t);
+  if(t > 7.5 && !formed){
     formed = true;
     document.getElementById('bilhete').classList.add('visivel');
     document.getElementById('legenda').classList.add('visivel');
   }
-  // borboleta: entra da esquerda, depois circula o topo
+  // borboleta: espiral de entrada (1,3 voltas) e depois órbita
   let bx, by, bz;
-  if(t < 4){
-    const k = t/4;
-    bx = THREE.MathUtils.lerp(-6.5, 1.6, k*k*(3-2*k));
-    by = 2.6 + Math.sin(t*2.2)*0.35;
-    bz = Math.cos(t*1.6)*0.9;
+  if(t < INTRO){
+    const k = t/INTRO;
+    const ang = k*1.3*TAU;
+    const rad = lerp(4.2, 1.7, k);
+    bx = Math.sin(ang)*rad - 1.2*(1-k);
+    by = lerp(2.8, 1.9, k) + Math.sin(t*2.4)*0.25;
+    bz = Math.cos(ang)*rad*0.7;
   } else {
-    const tt = t - 4;
-    bx = Math.sin(tt*0.45)*1.5 + 0.3;
-    by = 2.75 + Math.sin(tt*1.3)*0.3;
-    bz = Math.cos(tt*0.45)*1.1;
+    const tt = t - INTRO;
+    bx = Math.sin(tt*0.5)*1.9 + 0.3;
+    by = 2.1 + Math.sin(tt*1.4)*0.32;
+    bz = Math.cos(tt*0.5)*1.3;
   }
   butterfly.position.set(bx, by, bz);
-  butterfly.rotation.y = Math.cos(t*0.45)*0.7;
-  const flap = Math.sin(t*16)*0.95;
-  wingR.rotation.z = 0.25 + flap;
-  wingL.rotation.z = -0.25 - flap;
-  // emite rastro
-  if(Math.random() < 0.85){
-    trailPos[trailIdx*3] = bx + rand(-0.08,0.08);
-    trailPos[trailIdx*3+1] = by + rand(-0.08,0.08);
-    trailPos[trailIdx*3+2] = bz + rand(-0.08,0.08);
+  butterfly.rotation.y = Math.cos(t*0.5)*0.8;
+  const flap = Math.sin(t*17)*0.95;
+  wingR.rotation.z = 0.2 + flap;
+  wingL.rotation.z = -0.2 - flap;
+  if(rng() < 0.9){
+    trailPos[trailIdx*3] = bx + rand(-0.09,0.09);
+    trailPos[trailIdx*3+1] = by + rand(-0.09,0.09);
+    trailPos[trailIdx*3+2] = bz + rand(-0.09,0.09);
     trailBirth[trailIdx] = t;
     trailIdx = (trailIdx+1) % TRAIL;
     trailGeo.attributes.position.needsUpdate = true;
     trailGeo.attributes.aBirth.needsUpdate = true;
   }
-  // zoom lento de aproximação e retorno (como no vídeo); retrato fica mais longe
-  if(formed && !controlsDragging){
-    const aspect = innerWidth/innerHeight;
-    const far = aspect < 0.8 ? 13.5 : 8.6;
-    const near = aspect < 0.8 ? 8.0 : 4.7;
-    const zoom = far - (far-near)*(0.5 + 0.5*Math.sin((t-7.5)*0.22));
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    camera.position.copy(controls.target).add(dir.multiplyScalar(zoom));
+  // câmera: órbita lenta + closeups no lírio (como no vídeo)
+  if(!dragging){
+    const lt = (t % LOOP) / LOOP;
+    let zoomF = 1, target = baseTarget;
+    for(const ct of CLOSEUP_TIMES){
+      const d = Math.abs(lt - ct);
+      if(d < 0.09){
+        const k = Math.sin((1 - d/0.09) * Math.PI/2);
+        zoomF = lerp(1, 1/2.3, k);
+        target = baseTarget.clone().lerp(closeupTarget, k);
+      }
+    }
+    const baseDist = PORTRAIT() ? 15.5 : 11.5;
+    const az = (30 + t*9) * Math.PI/180;
+    const tilt = 30*Math.PI/180;
+    const dist = baseDist * zoomF;
+    const desired = V3(
+      target.x + Math.sin(az)*Math.cos(tilt)*dist,
+      target.y + Math.sin(tilt)*dist*0.55,
+      target.z + Math.cos(az)*Math.cos(tilt)*dist);
+    camera.position.lerp(desired, 0.045);
+    controls.target.lerp(target, 0.06);
   }
   controls.update();
   renderer.render(scene, camera);
 }
-let controlsDragging = false;
-controls.addEventListener('start', ()=> controlsDragging = true);
-controls.addEventListener('end', ()=> setTimeout(()=> controlsDragging = false, 2500));
 animate();
 
 addEventListener('resize', ()=>{
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  uniforms.uScale.value = innerHeight*0.5;
 });
 </script>
 </body>
