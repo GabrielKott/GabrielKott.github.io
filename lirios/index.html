@@ -411,8 +411,8 @@ function buildPaper(){
         r *= 1 + 0.040*fold*smoothstep(0.02,0.35,q)*(1-0.45*q) + 0.05*fold*smoothstep(0.12,0.0,q);
         const y = interpKnots(q, stops, heights) - 0.10*layer*smoothstep(0.3,0.9,q);
         grid.push(V3(r*Math.sin(a), y, r*Math.cos(a)));
-        let tone = 0.86 + 0.06*fold + 0.14*smoothstep(0.35,1.0,s) - 0.24*Math.exp(-Math.pow((q-0.14)/0.06,2));
-        let col = mixc(0xdcd6ea, 0xfffdf6, tone).multiplyScalar(1.12);
+        let tone = 0.90 + 0.05*fold + 0.10*smoothstep(0.35,1.0,s) - 0.16*Math.exp(-Math.pow((q-0.14)/0.06,2));
+        let col = mixc(0xe9e4f4, 0xfffdf6, tone).multiplyScalar(1.25);
         col.lerp(C(0xffffff), 0.75*smoothstep(0.975, 0.99, s));
         cols.push(col);
       }
@@ -552,7 +552,7 @@ const SHADE_COMMON = `
   attribute float aArrive; attribute float aRank;
   uniform float uT; uniform float uBloomT; uniform float uPhase; uniform float uShare; uniform float uPaperShare;
   uniform float uFlapCos; uniform float uFlapSin;
-  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.82; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
+  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.88; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
   float shineOf(float m){ if(m<0.5) return 0.13; if(m<1.5) return 0.25; if(m<2.5) return 0.12; if(m<3.5) return 0.10; if(m<4.5) return 0.38; if(m<5.5) return 0.30; return 0.20; }
   varying vec3 vColor; varying float vMat; varying float vGlint; varying float vDepth;
   float sstep(float lo, float hi, float x){ float t = clamp((x-lo)/(hi-lo), 0.0, 1.0); return t*t*(3.0-2.0*t); }
@@ -908,7 +908,7 @@ function setupGrid(){
   compMat.fragmentShader = compFragment(cellW, cellH);
   compMat.needsUpdate = true;
   camera.aspect = w/h;
-  const focal = CAMERA_DISTANCE * Math.min(w/VIEW_WIDTH, h/8.8);
+  const focal = CAMERA_DISTANCE * Math.min(w/(VIEW_WIDTH+0.9), h/9.4);
   camera.fov = 2*Math.atan((h/2)/focal) * 180/Math.PI;
   camera.updateProjectionMatrix();
   introMat.uniforms.uPx.value = Math.min(devicePixelRatio, 2);
