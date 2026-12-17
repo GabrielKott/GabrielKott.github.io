@@ -1161,7 +1161,8 @@ animate();
     playing = false; btn.textContent = '♪ tocar música';
   }
   btn.addEventListener('click', e => { e.stopPropagation(); playing ? stop() : start(); });
-  addEventListener('pointerdown', () => { if (!playing) start(); }, { once: true });
+  let autoStarted = false;
+  addEventListener('pointerdown', e => { if (!autoStarted && e.target !== btn){ autoStarted = true; if (!playing) start(); } });
 })();
 </script>
 </body>
