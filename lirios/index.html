@@ -431,8 +431,8 @@ function buildPaper(){
         const y = interpKnots(q, stops, heights) - 0.10*layer*smoothstep(0.3,0.9,q);
         grid.push(V3(r*Math.sin(a), y, r*Math.cos(a)));
         let tone = 0.62 + 0.10*fold + 0.22*smoothstep(0.35,1.0,s) - 0.45*Math.exp(-Math.pow((q-0.14)/0.06,2));
-        let col = mixc(0x5e439e, 0xb79ced, tone);
-        col.lerp(C(0xf3e8ff), 0.75*smoothstep(0.975, 0.99, s));
+        let col = mixc(0xaaa3bd, 0xf7f3ea, tone);
+        col.lerp(C(0xffffff), 0.75*smoothstep(0.975, 0.99, s));
         cols.push(col);
       }
     }
@@ -455,7 +455,7 @@ function buildRibbon(){
       const a = j/na*TAU;
       const r = 0.44 + 0.03*Math.cos(h*2.5);
       grid.push(V3(r*Math.sin(a), -4.22 + 0.17*h, r*Math.cos(a)));
-      cols.push(mixc(0xb0787c, 0xffecde, 0.80 + 0.2*Math.sin(h*9)));
+      cols.push(mixc(0x5c289e, 0x9d6fe0, 0.80 + 0.2*Math.sin(h*9)));
     }
   }
   let nrms = gridNormals(grid, nh, na);
@@ -479,7 +479,7 @@ function buildRibbon(){
         for(let j=0;j<nv;j++){
           const v = -1+2*j/(nv-1);
           g2.push(front.clone().add(c).add(across.clone().multiplyScalar(w*v)));
-          c2.push(mixc(0xb0787c, 0xffecde, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
+          c2.push(mixc(0x5c289e, 0x9d6fe0, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
         }
       });
       const n2 = gridNormals(g2, path.length, nv);
@@ -488,7 +488,7 @@ function buildRibbon(){
   }
   for(let i=0;i<500;i++){
     const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
-    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0xffecde), MAT.RIBBON, 0.16, 0.85);
+    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0x9d6fe0), MAT.RIBBON, 0.16, 0.85);
   }
 }
 
