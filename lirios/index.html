@@ -1108,7 +1108,7 @@ animate();
 (() => {
   const btn = document.getElementById('musica');
   const audio = new Audio('heaven.mp3');
-  audio.loop = true; audio.preload = 'auto'; audio.muted = true;
+  audio.loop = true; audio.preload = 'auto'; audio.muted = true; audio.load();
   let wantPlay = true;
   const sync = () => { btn.textContent = (!audio.paused && !audio.muted) ? '♪ pausar música' : '♪ tocar música'; };
   audio.addEventListener('play', sync);
@@ -1117,8 +1117,7 @@ animate();
   function start(){ wantPlay = true; audio.muted = false; audio.volume = 1; audio.play().catch(() => {}); sync(); }
   function stop(){ wantPlay = false; audio.pause(); sync(); }
   btn.addEventListener('click', e => { e.stopPropagation(); (audio.paused || audio.muted) ? start() : stop(); });
-  let woke = false;
-  const wake = e => { if (!woke && e.target !== btn){ woke = true; if (wantPlay) start(); } };
+  const wake = e => { if (e.target !== btn && wantPlay && (audio.paused || audio.muted)) start(); };
   addEventListener('pointerdown', wake);
   addEventListener('touchstart', wake, { passive: true });
   addEventListener('keydown', wake);
