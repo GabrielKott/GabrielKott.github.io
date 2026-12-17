@@ -547,7 +547,8 @@ lilyDirs.forEach((axis, i)=>{
 /* ================= cena e renderização em grade ================= */
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias:false, alpha:false });
-renderer.setPixelRatio(1);
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
 renderer.setClearColor(0x050505, 1);
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -927,8 +928,8 @@ introScene.add(introPoints);
 let rtFront = null, rtAvg = null, grid = { cols:0, rows:0, cellW:8, cellH:13 };
 let gridCols = 0, gridRows = 0;
 function setupGrid(){
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h);
+  const w = Math.round(innerWidth * DPR), h = Math.round(innerHeight * DPR);
+  renderer.setSize(innerWidth, innerHeight);
   const cellW = Math.max(4, Math.min(8, Math.round(w/150)));
   const cellH = Math.round(cellW*1.58);
   const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
