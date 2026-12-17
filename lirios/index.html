@@ -843,7 +843,7 @@ function compFragment(cellW, cellH){ return `
       vec2 gUv = inCell * vec2(0.66, 0.88) + vec2(0.17, 0.06);
       vec2 aUv = vec2((float(ch % ${atlas.cols}) + gUv.x) / ${atlas.cols}.0,
                       1.0 - (float(ch / ${atlas.cols}) + (1.0-gUv.y)) / ${atlas.rows}.0);
-      float ink = texture(uAtlas, aUv).r;
+      float ink = smoothstep(0.32, 0.68, texture(uAtlas, aUv).r);
       vec3 nb = vec3(0.0); float nn = 0.0; vec4 ta;
       ta = avgAt(cell+ivec2(-1,0)); if(ta.a>0.5){ nb += ta.rgb/ta.a; nn += 1.0; }
       ta = avgAt(cell+ivec2(1,0)); if(ta.a>0.5){ nb += ta.rgb/ta.a; nn += 1.0; }
@@ -932,7 +932,7 @@ let gridCols = 0, gridRows = 0;
 function setupGrid(){
   const w = Math.round(innerWidth * DPR), h = Math.round(innerHeight * DPR);
   renderer.setSize(innerWidth, innerHeight);
-  const cellW = Math.max(9, Math.min(14, Math.round(w/95)));
+  const cellW = Math.max(10, Math.min(15, Math.round(w/88)));
   const cellH = Math.round(cellW*1.58);
   const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
   gridCols = cols; gridRows = rows;
