@@ -427,7 +427,7 @@ function buildPaper(){
 
 /* ================= laço ================= */
 function buildRibbon(){
-  const na = 220, nh = 24;
+  const na = 240, nh = 30;
   const grid = [], cols = [];
   for(let i=0;i<nh;i++){
     const h = -1 + 2*i/(nh-1);
@@ -435,7 +435,7 @@ function buildRibbon(){
       const a = j/na*TAU;
       const r = 0.44 + 0.03*Math.cos(h*2.5);
       grid.push(V3(r*Math.sin(a), -4.22 + 0.17*h, r*Math.cos(a)));
-      cols.push(mixc(0x6a35b5, 0xb388ff, 0.80 + 0.2*Math.sin(h*9)));
+      cols.push(mixc(0x7a45c8, 0xc39bff, 0.80 + 0.2*Math.sin(h*9)));
     }
   }
   let nrms = gridNormals(grid, nh, na);
@@ -459,7 +459,7 @@ function buildRibbon(){
         for(let j=0;j<nv;j++){
           const v = -1+2*j/(nv-1);
           g2.push(front.clone().add(c).add(across.clone().multiplyScalar(w*v)));
-          c2.push(mixc(0x6a35b5, 0xb388ff, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
+          c2.push(mixc(0x7a45c8, 0xc39bff, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
         }
       });
       const n2 = gridNormals(g2, path.length, nv);
@@ -468,7 +468,7 @@ function buildRibbon(){
   }
   for(let i=0;i<900;i++){
     const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
-    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0xb388ff), MAT.RIBBON);
+    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0xc39bff), MAT.RIBBON);
   }
 }
 
@@ -782,14 +782,14 @@ function compFragment(cellW, cellH){ return `
           for(int j=0;j<4;j++){
             vec4 f = frontAt(cell+offs[j]);
             vec4 a = avgAt(cell+offs[j]);
-            if(f.b > 0.0 && a.a > 0.5){
+            if(f.b > 0.0 && a.a > 0.5 && f.r < 5.5){
               acc += a.rgb/a.a; n += 1.0;
               if(f.b < bestD){ bestD = f.b; bestM = f.r; }
             }
           }
           if(n > 0.5) break;
         }
-        if(n > 0.5){ color = acc/n; material = bestM; depth = bestD; filled = true; }
+        if(n > 1.5){ color = acc/n; material = bestM; depth = bestD; filled = true; gapFilled = true; }
       }
       if(!filled){ fragColor = vec4(0.02, 0.02, 0.02, 1.0); return; }
       /* outline por contato */
@@ -908,7 +908,7 @@ function setupGrid(){
   compMat.fragmentShader = compFragment(cellW, cellH);
   compMat.needsUpdate = true;
   camera.aspect = w/h;
-  const focal = CAMERA_DISTANCE * Math.min(w/(VIEW_WIDTH+0.9), h/11.6);
+  const focal = CAMERA_DISTANCE * Math.min(w/(VIEW_WIDTH+0.9), h/12.4);
   camera.fov = 2*Math.atan((h/2)/focal) * 180/Math.PI;
   camera.updateProjectionMatrix();
   introMat.uniforms.uPx.value = Math.min(devicePixelRatio, 2);
@@ -943,7 +943,7 @@ function animate(){
   sharedUniforms.uPhase.value = phasePos;
   introMat.uniforms.uT.value = t;
   const close = closeness(phasePos, Math.min(t,1));
-  const zoom = Math.pow(innerWidth/innerHeight < 0.8 ? 1.8 : 1.6, close);
+  const zoom = Math.pow(innerWidth/innerHeight < 0.8 ? 1.7 : 1.45, close);
   detail = Math.min(1.0, Math.max(0.7, detail * (dt > 0.85/30 ? 0.97 : 1.01)));
   const share = Math.min(1.0, 0.85*detail*Math.pow(zoom/CLOSEUP_ZOOM, 2));
   sharedUniforms.uShare.value = Math.max(share, 0.75);
