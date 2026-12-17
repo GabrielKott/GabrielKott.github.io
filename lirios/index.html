@@ -1132,7 +1132,10 @@ animate();
   function stop(){ wantPlay = false; if (ready) player.pauseVideo(); }
   btn.addEventListener('click', e => { e.stopPropagation(); playing ? stop() : start(); });
   let autoStarted = false;
-  addEventListener('pointerdown', e => { if (!autoStarted && e.target !== btn){ autoStarted = true; start(); } });
+  const wake = e => { if (!autoStarted && e.target !== btn){ autoStarted = true; start(); } };
+  addEventListener('pointerdown', wake);
+  addEventListener('touchstart', wake, { passive: true });
+  addEventListener('keydown', wake);
 })();
 </script>
 </body>
