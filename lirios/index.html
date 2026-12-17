@@ -27,7 +27,7 @@
   .bilhete .assinatura { margin-top:6px; font-size:clamp(16px, 2.4vw, 22px); color:#7a523c; }
   @media (max-width: 640px) {
     .hud { font-size:10px; left:14px; bottom:12px; }
-    .bilhete { right:4vw; bottom:12vh; padding:18px 22px 14px; }
+    .bilhete { right:3vw; bottom:9vh; padding:14px 18px 10px; } .bilhete .frase { font-size:17px; } .bilhete .assinatura { font-size:14px; }
   }
 </style>
 <script type="importmap">
@@ -411,8 +411,8 @@ function buildPaper(){
         r *= 1 + 0.040*fold*smoothstep(0.02,0.35,q)*(1-0.45*q) + 0.05*fold*smoothstep(0.12,0.0,q);
         const y = interpKnots(q, stops, heights) - 0.10*layer*smoothstep(0.3,0.9,q);
         grid.push(V3(r*Math.sin(a), y, r*Math.cos(a)));
-        let tone = 0.62 + 0.10*fold + 0.22*smoothstep(0.35,1.0,s) - 0.45*Math.exp(-Math.pow((q-0.14)/0.06,2));
-        let col = mixc(0xaaa3bd, 0xf7f3ea, tone);
+        let tone = 0.78 + 0.08*fold + 0.20*smoothstep(0.35,1.0,s) - 0.38*Math.exp(-Math.pow((q-0.14)/0.06,2));
+        let col = mixc(0xcac2d8, 0xfffaf0, tone);
         col.lerp(C(0xffffff), 0.75*smoothstep(0.975, 0.99, s));
         cols.push(col);
       }
@@ -552,7 +552,7 @@ const SHADE_COMMON = `
   attribute float aArrive; attribute float aRank;
   uniform float uT; uniform float uBloomT; uniform float uPhase; uniform float uShare; uniform float uPaperShare;
   uniform float uFlapCos; uniform float uFlapSin;
-  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.60; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
+  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.72; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
   float shineOf(float m){ if(m<0.5) return 0.13; if(m<1.5) return 0.25; if(m<2.5) return 0.12; if(m<3.5) return 0.10; if(m<4.5) return 0.38; if(m<5.5) return 0.30; return 0.20; }
   varying vec3 vColor; varying float vMat; varying float vGlint; varying float vDepth;
   float sstep(float lo, float hi, float x){ float t = clamp((x-lo)/(hi-lo), 0.0, 1.0); return t*t*(3.0-2.0*t); }
@@ -928,11 +928,11 @@ function animate(){
   sharedUniforms.uPhase.value = phasePos;
   introMat.uniforms.uT.value = t;
   const close = closeness(phasePos, Math.min(t,1));
-  const zoom = Math.pow(CLOSEUP_ZOOM, close);
+  const zoom = Math.pow(innerWidth/innerHeight < 0.8 ? 1.8 : CLOSEUP_ZOOM, close);
   detail = Math.min(1.0, Math.max(0.45, detail * (dt > 0.85/30 ? 0.90 : 1.02)));
   const share = Math.min(1.0, 0.85*detail*Math.pow(zoom/CLOSEUP_ZOOM, 2));
-  sharedUniforms.uShare.value = Math.max(share, 0.25);
-  sharedUniforms.uPaperShare.value = Math.min(1.0, share*2.25);
+  sharedUniforms.uShare.value = Math.max(share, 0.55);
+  sharedUniforms.uPaperShare.value = 1.0;
   matAvg.uniforms.uZoom.value = zoom;
   compUniforms.uClose.value = close;
   if(seconds > INTRO_SECONDS + 0.6 && !formed){
@@ -962,7 +962,7 @@ function animate(){
     const tilt = CAMERA_TILT*Math.PI/180;
     const shift = (1 - 1/zoom) / (1 - 1/CLOSEUP_ZOOM);
     const target = baseTarget.clone().lerp(hero, shift);
-    const dist = CAMERA_DISTANCE / zoom;
+    const dist = (innerWidth/innerHeight < 0.8 ? CAMERA_DISTANCE*1.18 : CAMERA_DISTANCE) / zoom;
     const pos = V3(
       target.x + Math.sin(yaw)*Math.cos(tilt)*dist,
       target.y + Math.sin(tilt)*dist,
