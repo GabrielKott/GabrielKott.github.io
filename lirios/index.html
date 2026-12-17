@@ -232,7 +232,7 @@ function buildLily(axis, kind, bloomOrder){
   lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
   lilyOffsets.push(rand(TAU));
   const curveClosed = petalCurve(THETA_CLOSED);
-  const spacing = 0.014;
+  const spacing = 0.016;
   for(let k=0;k<6;k++){
     const isSepal = k % 2 === 1;
     const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
@@ -398,7 +398,7 @@ function buildPaper(){
   const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
   const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
   layers.forEach((L, layer)=>{
-    const na = 320, ns = 200;
+    const na = 280, ns = 180;
     const grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
@@ -1046,7 +1046,11 @@ function animate(){
     const buf2 = new Uint16Array(cols*4);
     renderer.readRenderTargetPixels(rtFront, 0, Math.floor(rows/2), cols, 1, buf2);
     for(let i=0;i<buf2.length;i++) if(buf2[i] !== 0){ any = true; break; }
-    if(!any){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
+    let anyAvg = false;
+    const buf3 = new Uint16Array(cols*4);
+    renderer.readRenderTargetPixels(rtAvg, 0, Math.floor(rows/2), cols, 1, buf3);
+    for(let i=0;i<buf3.length;i++) if(buf3[i] !== 0){ anyAvg = true; break; }
+    if(!any || !anyAvg){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
   }
   if(fallbackMode){
     renderer.setRenderTarget(null);
