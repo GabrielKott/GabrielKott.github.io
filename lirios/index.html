@@ -48,6 +48,14 @@ letters 0</span></div>
   <div class="assinatura">Ass: Briel</div>
 </div>
 
+<script>
+setTimeout(function(){
+  if(!window.__liriosReady && !sessionStorage.getItem('liriosRetry')){
+    sessionStorage.setItem('liriosRetry','1');
+    location.reload();
+  }
+}, 7000);
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -972,6 +980,7 @@ function closeness(phase, t){
 }
 function animate(){
   requestAnimationFrame(animate);
+  window.__liriosReady = true;
   const seconds = clock.getElapsedTime();
   const dt = Math.min(seconds - lastT, 0.1); lastT = seconds;
   const t = seconds / INTRO_SECONDS;
