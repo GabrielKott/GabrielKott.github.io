@@ -5,16 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lírios</title>
 <style>
-  html, body { margin:0; padding:0; height:100%; background:radial-gradient(ellipse at 50% 42%, #14101d 0%, #050505 68%); overflow:hidden; }
+  html, body { margin:0; padding:0; height:100%; background:#050505; overflow:hidden; }
   #app { position:fixed; inset:0; }
   canvas { display:block; }
-  .codigo {
-    position:fixed; left:18px; bottom:14px; color:#8b93a7;
-    font-family:"JetBrains Mono", Consolas, monospace; font-size:11px; line-height:1.55;
-    opacity:.85; pointer-events:none; user-select:none; white-space:pre;
+  .hud {
+    position:fixed; left:26px; bottom:22px; color:#bebebe;
+    font-family:"JetBrains Mono", Consolas, monospace; font-size:13px; line-height:1.7;
+    pointer-events:none; user-select:none; white-space:pre;
   }
-  .codigo .marca { color:#e8e8f0; font-size:13px; letter-spacing:.04em; }
-  .codigo .kw { color:#c792ea; } .codigo .fn { color:#82aaff; } .codigo .num { color:#f78c6c; }
+  .hud .dim { color:#828282; }
   .bilhete {
     position:fixed; right:5vw; bottom:7vh; background:#faf3e2; color:#5a3c6e;
     padding:26px 34px 22px; border-radius:6px; transform:rotate(-4deg);
@@ -26,14 +25,8 @@
   .bilhete .frase { font-size:clamp(20px, 3.2vw, 30px); }
   .bilhete .coracao { display:block; margin:10px auto 2px; }
   .bilhete .assinatura { margin-top:6px; font-size:clamp(16px, 2.4vw, 22px); color:#7a523c; }
-  .legenda {
-    position:fixed; left:50%; transform:translateX(-50%); top:16px; color:#cfd3e6;
-    font-family:Georgia, serif; font-style:italic; font-size:13px; opacity:0;
-    transition:opacity 1.6s ease; pointer-events:none; text-align:center; width:90%;
-  }
-  .legenda.visivel { opacity:.75; }
   @media (max-width: 640px) {
-    .codigo { font-size:9px; left:10px; bottom:8px; }
+    .hud { font-size:10px; left:14px; bottom:12px; }
     .bilhete { right:4vw; bottom:12vh; padding:18px 22px 14px; }
   }
 </style>
@@ -46,46 +39,45 @@
 </head>
 <body>
 <div id="app"></div>
-
-<div class="codigo"><span class="marca">gabrielkott.github.io</span>
-<span class="num">238</span>  <span class="kw">function</span> <span class="fn">buildLily</span>(points, axis, spin) {
-<span class="num">239</span>    <span class="kw">const</span> frame = flowerFrame(axis, spin);
-<span class="num">240</span>    <span class="kw">for</span> (<span class="kw">let</span> petal = <span class="num">0</span>; petal &lt; <span class="num">6</span>; petal++)
-<span class="num">241</span>      points.add(petalGrid(frame, petal), <span class="fn">"lírio"</span>);
-<span class="num">242</span>    points.stamens(frame, <span class="fn">"pólen"</span>); }</div>
-
+<div class="hud" id="hud">gabrielkott.github.io
+<span class="dim" id="hud2">rotation 000.00°   bloom   0%
+letters 0</span></div>
 <div class="bilhete" id="bilhete">
   <div class="frase">lírios para meu delírio</div>
   <svg class="coracao" viewBox="0 0 32 29" width="30" height="27" aria-hidden="true"><path d="M16 28C8 21 2 16.5 2 9.8 2 5.4 5.4 2 9.6 2c2.6 0 5 1.4 6.4 3.6C17.4 3.4 19.8 2 22.4 2 26.6 2 30 5.4 30 9.8c0 6.7-6 11.2-14 18.2z" fill="#8b5cf6"/></svg>
   <div class="assinatura">Ass: Briel</div>
 </div>
-<div class="legenda" id="legenda">flores digitais que nunca murcham — feitas só de código. aproxima pra ver: cada pétala é uma palavra.</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-/* ============ cena ============ */
-const app = document.getElementById('app');
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.1, 100);
-const PORTRAIT = () => innerWidth/innerHeight < 0.8;
-camera.position.set(3.2, 2.2, PORTRAIT() ? 15.5 : 11.5);
-const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-app.appendChild(renderer.domElement);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, -0.6, 0);
-controls.enableDamping = true;
-controls.minDistance = 1.6;
-controls.maxDistance = 22;
-let dragging = false;
-controls.addEventListener('start', ()=> dragging = true);
-controls.addEventListener('end', ()=> setTimeout(()=> dragging = false, 3000));
-
-/* ============ utilidades (espelham o código original) ============ */
+/* ================= constantes do original ================= */
+const LOOP_SECONDS = 11.0, INTRO_SECONDS = 4.0, START_ANGLE = 30.0;
+const INTRO_FLIGHT = 0.22, INTRO_DOTS = 40000, INTRO_TURNS = 1.3, INTRO_GLOW = 0.14;
+const BLOOM_START = 0.52, BLOOM_END = 1.0, BREATH = 0.05;
+const CLOSEUP_ZOOM = 2.3, CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88], CLOSEUP_SLOWDOWN = 0.62;
+const CAMERA_TILT = 30.0, CAMERA_DISTANCE = 17.0, VIEW_WIDTH = 6.7, CENTER_HEIGHT = 1.05;
+const CELL_FILL = 0.56, BRIGHTNESS = 1.22, OUTLINE = 0.55;
 const TAU = Math.PI*2, GOLDEN = Math.PI*(3-Math.sqrt(5));
+
+/* materiais: 0 lírio, 1 estame, 2 folha, 3 papel, 4 laço, 5 asa, 6 orvalho */
+const MAT = { LILY:0, STAMEN:1, LEAF:2, PAPER:3, RIBBON:4, WING:5, DEW:6 };
+const NMAT = 7;
+const TOKENS = [
+  ['~;', 'lírio()', 'bloom{}lírio()'],
+  ['i;', 'ij', '01'],
+  [';,', 'folha;', 'folha()'],
+  [':;', 'papel=', 'papel[]='],
+  ['=-', 'laço()', 'laço[]'],
+  ['\\/', 'voa()', 'morpho{}'],
+  ['o', 'o', '@'],
+];
+/* ambiente e brilho por material (do original) */
+const AMBIENT = [0.50, 0.54, 0.38, 0.60, 0.58, 0.66, 0.62];
+const SHINE   = [0.13, 0.25, 0.12, 0.10, 0.38, 0.30, 0.20];
+
+/* ================= utilidades ================= */
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const smoothstep = (lo,hi,x)=>{ const t = clamp01((x-lo)/(hi-lo)); return t*t*(3-2*t); };
 const lerp = (a,b,t)=> a+(b-a)*t;
@@ -137,49 +129,48 @@ function bezier(pts, n){
   }
   return out;
 }
-
-/* ============ materiais e tokens (3 níveis, como no original) ============ */
-const MAT = { LILY:0, STAMEN:1, LEAF:2, PAPER:3, RIBBON:4, WING:5, DEW:6 };
-const TOKENS = {
-  [MAT.LILY]:   ['~;', 'lírio()', 'bloom{}lírio()'],
-  [MAT.STAMEN]: ['i;', 'ij', '01'],
-  [MAT.LEAF]:   [';,', 'folha;', 'folha()'],
-  [MAT.PAPER]:  [':;', 'papel=', 'papel[]='],
-  [MAT.RIBBON]: ['=-', 'laço()', 'laço[]'],
-  [MAT.WING]:   ['\\/', 'voa()', 'morpho{}'],
-  [MAT.DEW]:    ['o', 'o', '@'],
-};
-const NMAT = 7;
-function makeAtlas(){
-  const cw = 256, ch = 128;
-  const c = document.createElement('canvas'); c.width = cw*NMAT; c.height = ch*3;
-  const g = c.getContext('2d');
-  g.clearRect(0,0,c.width,c.height);
-  g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
-  for(let m=0;m<NMAT;m++) for(let lv=0;lv<3;lv++){
-    const word = TOKENS[m][lv];
-    let size = lv===0 ? 54 : (lv===1 ? 44 : 30);
-    g.font = `bold ${size}px "DejaVu Sans Mono", monospace`;
-    while(g.measureText(word).width > cw-14 && size > 10){ size -= 2; g.font = `bold ${size}px "DejaVu Sans Mono", monospace`; }
-    g.fillText(word, m*cw+cw/2, lv*ch+ch/2);
+function tube(path, radii, spacing){
+  const pts = [], nrms = [];
+  const totalLen = path.reduce((acc,p,i)=> i? acc+p.distanceTo(path[i-1]) : acc, 0);
+  const n = Math.max(3, Math.round(totalLen/spacing));
+  for(let i=0;i<n;i++){
+    const t = i/(n-1);
+    const fi = t*(path.length-1), i0 = Math.floor(fi), i1 = Math.min(i0+1, path.length-1);
+    const center = path[i0].clone().lerp(path[i1], fi-i0);
+    const tangent = path[i1].clone().sub(path[Math.max(i0-1,0)]).normalize();
+    const side = V3(0,0,0).crossVectors(tangent, V3(0.31,0.22,0.92)).normalize();
+    const up = V3(0,0,0).crossVectors(side, tangent);
+    const r = interpKnots(t, radii.map((_,k)=> k/(radii.length-1)), radii);
+    const m = Math.max(6, Math.round(TAU*r/spacing));
+    for(let j=0;j<m;j++){
+      const a = j/m*TAU;
+      const nrm = side.clone().multiplyScalar(Math.cos(a)).add(up.clone().multiplyScalar(Math.sin(a)));
+      pts.push(center.clone().add(nrm.clone().multiplyScalar(r)));
+      nrms.push(nrm);
+    }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 4;
-  return tex;
+  return { pts, nrms };
 }
 
-/* ============ coleta de pontos ============ */
-const P = { pos:[], posOpen:[], nrm:[], nrmOpen:[], color:[], mat:[], delay:[], bloom:[], size:[] };
+/* ================= coleta de pontos ================= */
+const P = { pos:[], posOpen:[], nrm:[], nrmOpen:[], color:[], mat:[], bloom:[], arrive:[], rank:[] };
 const DOME = V3(0, -0.45, 0);
-function push(p, pOpen, n, nOpen, color, material, delay, bloomDelay, size=1){
+function climbOf(y){ return clamp01((y+5.2)/7.0); }
+function arriveOf(material, y){
+  const climb = climbOf(y);
+  if(material===MAT.PAPER || material===MAT.RIBBON) return 0.70*climb;
+  if(material===MAT.LILY || material===MAT.STAMEN || material===MAT.DEW) return 0.02+0.80*climb;
+  return 0.05+0.80*climb;
+}
+function push(p, pOpen, n, nOpen, color, material, bloomDelay){
   P.pos.push(p.x,p.y,p.z); P.posOpen.push(pOpen.x,pOpen.y,pOpen.z);
   P.nrm.push(n.x,n.y,n.z); P.nrmOpen.push(nOpen.x,nOpen.y,nOpen.z);
   P.color.push(color.r,color.g,color.b);
-  P.mat.push(material); P.delay.push(delay + rng()*0.06); P.bloom.push(bloomDelay); P.size.push(size);
+  P.mat.push(material); P.bloom.push(bloomDelay);
+  P.arrive.push(arriveOf(material, pOpen.y) + rand(-0.03,0.03));
+  P.rank.push(rng());
 }
-function pushStatic(p, n, color, material, delay, size=1){ push(p, p, n, n, color, material, delay, 0, size); }
-
-/* normais de grade (diferenças finitas) */
+function pushStatic(p, n, color, material){ push(p, p, n, n, color, material, 0); }
 function gridNormals(grid, ns, nv){
   const out = new Array(ns*nv);
   for(let i=0;i<ns;i++) for(let j=0;j<nv;j++){
@@ -191,13 +182,13 @@ function gridNormals(grid, ns, nv){
   return out;
 }
 
-/* ============ lírio (superfície, cor e abertura do original) ============ */
+/* ================= lírio ================= */
 const LILY_LENGTH = 1.22, PETAL_WIDTH = 0.33, SEPAL_WIDTH = 0.22;
 const KNOTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
 const THETA_CLOSED = [24, 14, 4, -4, -10, -15];
 const THETA_OPEN_PETAL = [22, 38, 56, 76, 108, 158];
 const THETA_OPEN_SEPAL = [26, 43, 64, 88, 124, 176];
-function petalCurve(thetaVals, steps=64){
+function petalCurve(thetaVals, steps=320){
   const r = [0.05], h = [0];
   const step = LILY_LENGTH/steps;
   for(let i=1;i<=steps;i++){
@@ -205,7 +196,7 @@ function petalCurve(thetaVals, steps=64){
     r.push(Math.max(r[i-1] + Math.sin(th)*step, 0.01));
     h.push(h[i-1] + Math.cos(th)*step);
   }
-  return { r, h, steps };
+  return { r, h, steps, thetaVals };
 }
 function petalSurface(s, v, width, phase){
   const shape = Math.pow(Math.max(Math.sin(Math.PI*Math.pow(0.07+0.93*s, 0.95)), 0), 0.80);
@@ -233,21 +224,22 @@ function petalColor(s, v, kind){
   col.multiplyScalar(0.60 + 0.40*smoothstep(0.0, 0.20, s));
   return { col, spot: pal.spot };
 }
-const lilyCenters = [];
-function buildLily(axis, kind, bloomDelay){
+const lilyCenters = [], lilyOffsets = [];
+function buildLily(axis, kind, bloomOrder){
   const frame = flowerFrame(axis, rand(TAU));
   const origin = DOME.clone().add(axis.clone().multiplyScalar(1.80));
   const size = rand(0.95, 1.06);
   lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
+  lilyOffsets.push(rand(TAU));
   const curveClosed = petalCurve(THETA_CLOSED);
+  const spacing = 0.016;
   for(let k=0;k<6;k++){
     const isSepal = k % 2 === 1;
     const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
     const phase = rand(TAU);
     const phi = TAU*k/6;
     const curveOpen = petalCurve(isSepal ? THETA_OPEN_SEPAL : THETA_OPEN_PETAL);
-    const ns = 56, nv = 26;
-    // sardas (freckles)
+    const ns = Math.round(LILY_LENGTH/spacing), nv = Math.max(7, Math.round(2*width/spacing));
     const freckles = [];
     const nf = isSepal ? 30 : 46;
     for(let f=0;f<nf;f++) freckles.push({ s: 0.16+0.48*Math.pow(rng(),0.9), v: rand(-0.7,0.7), sz: rand(0.010,0.018) });
@@ -268,7 +260,7 @@ function buildLily(axis, kind, bloomDelay){
         cols.push(col);
         const mk = (curve, bloomF)=>{
           const idx = Math.min(Math.round(s*curve.steps), curve.steps);
-          const th = interpKnots(s, KNOTS, curve===curveClosed ? THETA_CLOSED : (isSepal?THETA_OPEN_SEPAL:THETA_OPEN_PETAL)) * Math.PI/180;
+          const th = interpKnots(s, KNOTS, curve.thetaVals) * Math.PI/180;
           const radial = curve.r[idx] - liftB*Math.cos(th);
           const height = curve.h[idx] + liftB*Math.sin(th);
           const across = v*shape*width*(0.55+0.45*bloomF);
@@ -281,12 +273,10 @@ function buildLily(axis, kind, bloomDelay){
     }
     const nC = gridNormals(gridC, ns, nv), nO = gridNormals(gridO, ns, nv);
     for(let i=0;i<ns*nv;i++){
-      // orienta a normal pra fora da flor
       const outward = gridO[i].clone().sub(origin);
       if(nO[i].dot(outward) < 0){ nO[i].negate(); nC[i].negate(); }
-      push(gridC[i], gridO[i], nC[i], nO[i], cols[i], MAT.LILY, 0.42, bloomDelay, rand(0.92,1.08));
+      push(gridC[i], gridO[i], nC[i], nO[i], cols[i], MAT.LILY, bloomOrder);
     }
-    // gotas de orvalho
     for(let dI=0; dI<4; dI++){
       const atS = rand(0.34,0.90), atV = rand(-0.75,0.75), radius = rand(0.016,0.034);
       const { shape, lift } = petalSurface(atS, atV, width, phase);
@@ -297,9 +287,9 @@ function buildLily(axis, kind, bloomDelay){
         const dome = Math.sqrt(Math.max(1-a*a-b*b, 0));
         const s = Math.max(0, Math.min(1, atS + a*radius/LILY_LENGTH));
         const across = atV*shape*width + b*radius;
-        const mkD = (curve, bloomF)=>{
+        const mkD = (curve)=>{
           const idx = Math.min(Math.round(s*curve.steps), curve.steps);
-          const th = interpKnots(s, KNOTS, curve===curveClosed ? THETA_CLOSED : (isSepal?THETA_OPEN_SEPAL:THETA_OPEN_PETAL)) * Math.PI/180;
+          const th = interpKnots(s, KNOTS, curve.thetaVals) * Math.PI/180;
           const liftD = lift + 0.008 + 0.75*radius*dome;
           const radial = curve.r[idx] - liftD*Math.cos(th);
           const height = curve.h[idx] + liftD*Math.sin(th);
@@ -309,11 +299,10 @@ function buildLily(axis, kind, bloomDelay){
         let col = petalColor(atS, atV, kind).col.clone().lerp(C(0xfffaff), 0.12+0.5*smoothstep(0.2,1.0,-a));
         col.multiplyScalar(0.74+0.26*dome);
         const nrm = placeDir(frame, V3(a, 1.2, b));
-        push(mkD(curveClosed,0), mkD(curveOpen,1), nrm, nrm, col, MAT.DEW, 0.5, bloomDelay, 0.8);
+        push(mkD(curveClosed), mkD(curveOpen), nrm, nrm, col, MAT.DEW, bloomOrder);
       }
     }
   }
-  // estames + pistilo (crescem com a abertura)
   const up = V3(0,1,0);
   for(let k=0;k<7;k++){
     const isPistil = k===6;
@@ -323,52 +312,45 @@ function buildLily(axis, kind, bloomDelay){
     const path = bezier([up.clone().multiplyScalar(0.05),
       up.clone().multiplyScalar(reach*0.4).add(out.clone().multiplyScalar(0.17*spread)),
       up.clone().multiplyScalar(reach*0.8).add(out.clone().multiplyScalar(0.38*spread)),
-      up.clone().multiplyScalar(reach).add(out.clone().multiplyScalar(spread))], 22);
-    const tubePts = [];
-    for(let i=0;i<path.length;i++){
-      const r0 = isPistil ? 0.020 : 0.013;
-      for(let j=0;j<6;j++){
-        const a = j/6*TAU;
-        tubePts.push(path[i].clone().add(V3(Math.cos(a)*r0, 0, Math.sin(a)*r0)));
-      }
-    }
-    const growC = 0.35, growO = 1.0;
-    for(const lp of tubePts){
-      const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
-      const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
-      const nrm = placeDir(frame, lp.clone().sub(path[Math.min(21, Math.floor(lp.y*20))]).add(V3(0,0.4,0)));
-      push(pC, pO, nrm, nrm, C(0xe0e2ac), MAT.STAMEN, 0.48, bloomDelay, 0.6);
-    }
+      up.clone().multiplyScalar(reach).add(out.clone().multiplyScalar(spread))], 24);
+    const radii = isPistil ? [0.022,0.018,0.020] : [0.018,0.013,0.009];
+    const { pts, nrms } = tube(path, radii, spacing*1.1);
+    pts.forEach((lp, i)=>{
+      const gC = lp.clone(); gC.x *= 0.35*0.35; gC.z *= 0.35*0.35; gC.y *= 0.35;
+      const pC = place(frame, origin, gC.multiplyScalar(size));
+      const pO = place(frame, origin, lp.clone().multiplyScalar(size));
+      push(pC, pO, placeDir(frame, nrms[i]), placeDir(frame, nrms[i]), C(0xe0e2ac), MAT.STAMEN, bloomOrder);
+    });
     const tip = path[path.length-1];
     if(isPistil){
-      for(let i=0;i<160;i++){
+      for(let i=0;i<220;i++){
         const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
         const lobes = 1 + 0.22*Math.cos(3*Math.atan2(b.z,b.x));
         const lp = tip.clone().add(V3(b.x*0.058*lobes, b.y*0.035, b.z*0.058*lobes));
-        const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
-        const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
-        push(pC, pO, placeDir(frame,b), placeDir(frame,b), C(0x96466e), MAT.STAMEN, 0.48, bloomDelay, 0.65);
+        const gC = lp.clone(); gC.x *= 0.1225; gC.z *= 0.1225; gC.y *= 0.35;
+        push(place(frame, origin, gC.multiplyScalar(size)), place(frame, origin, lp.clone().multiplyScalar(size)),
+             placeDir(frame,b), placeDir(frame,b), C(0x96466e), MAT.STAMEN, bloomOrder);
       }
     } else {
       const tangent = V3(0,0,0).crossVectors(up, out);
+      const barPath = [];
       for(let i=0;i<14;i++){
         const along = -1 + 2*i/13;
-        const c = tip.clone().add(tangent.clone().multiplyScalar(0.1*along)).add(up.clone().multiplyScalar(-0.03*along*along));
-        for(let j=0;j<7;j++){
-          const a = j/7*TAU, rr = 0.016 + 0.024*Math.sin(Math.PI*(along+1)/2);
-          const lp = c.clone().add(V3(Math.cos(a)*rr, Math.sin(a)*rr*0.6, Math.sin(a)*rr));
-          const pC = place(frame, origin, lp.clone().multiplyScalar(size*growC));
-          const pO = place(frame, origin, lp.clone().multiplyScalar(size*growO));
-          push(pC, pO, placeDir(frame, V3(Math.cos(a),0.3,Math.sin(a))), placeDir(frame, V3(Math.cos(a),0.3,Math.sin(a))), C(0xa43c10), MAT.STAMEN, 0.48, bloomDelay, 0.65);
-        }
+        barPath.push(tip.clone().add(tangent.clone().multiplyScalar(0.1*along)).add(up.clone().multiplyScalar(-0.03*along*along)));
       }
+      const bar = tube(barPath, [0.016,0.036,0.040,0.036,0.016], spacing);
+      bar.pts.forEach((lp, i)=>{
+        const gC = lp.clone(); gC.x *= 0.1225; gC.z *= 0.1225; gC.y *= 0.35;
+        push(place(frame, origin, gC.multiplyScalar(size)), place(frame, origin, lp.clone().multiplyScalar(size)),
+             placeDir(frame, bar.nrms[i]), placeDir(frame, bar.nrms[i]), C(0xa43c10), MAT.STAMEN, bloomOrder);
+      });
     }
   }
 }
 
-/* ============ folhas (casca do domo + folhas individuais) ============ */
+/* ================= folhas ================= */
 function buildLeaves(lilyDirs){
-  const count = 5200;
+  const count = 9000;
   for(let i=0;i<count;i++){
     const hgt = 1 - 2*(i+0.5)/count;
     if(hgt < -0.37) continue;
@@ -377,8 +359,8 @@ function buildLeaves(lilyDirs){
     if(lilyDirs.some(a => d.dot(a) > Math.cos(0.30))) continue;
     const polar = Math.acos(hgt);
     const tone = 0.28 + 0.22*Math.sin(9*turn+14*polar)*Math.sin(17*polar-4*turn);
-    const col = mixc(0x102e1a, 0x689e4a, tone).multiplyScalar(0.62);
-    pushStatic(DOME.clone().add(d.clone().multiplyScalar(1.56)), d, col, MAT.LEAF, 0.30, rand(0.85,1.0));
+    const col = mixc(0x102e1a, 0x689e4a, tone).multiplyScalar(0.6);
+    pushStatic(DOME.clone().add(d.clone().multiplyScalar(1.56)), d, col, MAT.LEAF);
   }
   for(let k=0;k<26;k++){
     const az = TAU*(k+rand(-0.3,0.3))/26;
@@ -388,16 +370,15 @@ function buildLeaves(lilyDirs){
     side = side.clone().add(V3(0,0,0).crossVectors(axis, side).multiplyScalar(rand(-0.5,0.5))).normalize();
     const back = V3(0,0,0).crossVectors(side, axis);
     const length = rand(0.95,1.25), width = rand(0.13,0.19);
-    const ns = 26, nv = 9, grid = [], cols = [];
+    const ns = 40, nv = 12, grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
       const w = width*Math.pow(Math.sin(Math.PI*Math.pow(s,0.8)), 0.8);
       for(let j=0;j<nv;j++){
         const v = -1+2*j/(nv-1);
-        const p = DOME.clone().add(axis.clone().multiplyScalar(1.45+length*s))
+        grid.push(DOME.clone().add(axis.clone().multiplyScalar(1.45+length*s))
           .add(side.clone().multiplyScalar(w*v))
-          .add(back.clone().multiplyScalar(0.22*s*s + 0.05*Math.abs(v)));
-        grid.push(p);
+          .add(back.clone().multiplyScalar(0.22*s*s + 0.05*Math.abs(v))));
         const tone = clamp01(0.35 + 0.45*s - 0.35*Math.exp(-Math.pow(v/0.22,2)) + rand(-0.1,0.1));
         cols.push(mixc(0x102e1a, 0x689e4a, tone));
       }
@@ -405,19 +386,19 @@ function buildLeaves(lilyDirs){
     const nrms = gridNormals(grid, ns, nv);
     for(let i=0;i<grid.length;i++){
       if(nrms[i].dot(grid[i].clone().sub(DOME)) < 0) nrms[i].negate();
-      pushStatic(grid[i], nrms[i], cols[i], MAT.LEAF, 0.34, rand(0.85,1.05));
+      pushStatic(grid[i], nrms[i], cols[i], MAT.LEAF);
     }
   }
 }
 
-/* ============ papel (2 camadas com dobras, perfil do original) ============ */
+/* ================= papel ================= */
 function buildPaper(){
   const stops = [0, 0.10, 0.16, 0.50, 0.78, 1.0, 1.2];
   const radii = [0.95, 0.42, 0.36, 1.34, 2.16, 2.76, 3.18];
   const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
   const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
   layers.forEach((L, layer)=>{
-    const na = 190, ns = 120;
+    const na = 260, ns = 170;
     const grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
@@ -438,16 +419,15 @@ function buildPaper(){
     }
     const nrms = gridNormals(grid, ns, na);
     for(let i=0;i<grid.length;i++){
-      const out = V3(grid[i].x, 0, grid[i].z);
-      if(nrms[i].dot(out) < 0) nrms[i].negate();
-      pushStatic(grid[i], nrms[i], cols[i], MAT.PAPER, 0.04, rand(0.9,1.1));
+      if(nrms[i].dot(V3(grid[i].x,0,grid[i].z)) < 0) nrms[i].negate();
+      pushStatic(grid[i], nrms[i], cols[i], MAT.PAPER);
     }
   });
 }
 
-/* ============ laço ============ */
+/* ================= laço ================= */
 function buildRibbon(){
-  const na = 90, nh = 10;
+  const na = 130, nh = 14;
   const grid = [], cols = [];
   for(let i=0;i<nh;i++){
     const h = -1 + 2*i/(nh-1);
@@ -461,14 +441,14 @@ function buildRibbon(){
   let nrms = gridNormals(grid, nh, na);
   for(let i=0;i<grid.length;i++){
     if(nrms[i].dot(V3(grid[i].x,0,grid[i].z)) < 0) nrms[i].negate();
-    pushStatic(grid[i], nrms[i], cols[i], MAT.RIBBON, 0.14, rand(0.85,1.0));
+    pushStatic(grid[i], nrms[i], cols[i], MAT.RIBBON);
   }
   const front = V3(0, -4.20, 0.52);
   for(const sign of [-1,1]){
-    const loop = bezier([V3(0,0,0), V3(sign*0.85,0.80,0.16), V3(sign*1.45,-0.25,0.20), V3(0,0,0.10)], 40);
-    const tail = bezier([V3(0,0,0.05), V3(sign*0.20,-0.35,0.22), V3(sign*0.28,-0.75,0.20), V3(sign*0.62,-1.22,0.30)], 30);
+    const loop = bezier([V3(0,0,0), V3(sign*0.85,0.80,0.16), V3(sign*1.45,-0.25,0.20), V3(0,0,0.10)], 60);
+    const tail = bezier([V3(0,0,0.05), V3(sign*0.20,-0.35,0.22), V3(sign*0.28,-0.75,0.20), V3(sign*0.62,-1.22,0.30)], 40);
     for(const [path, width, isLoop] of [[loop,0.17,true],[tail,0.13,false]]){
-      const nv = 8, g2 = [], c2 = [];
+      const nv = 12, g2 = [], c2 = [];
       path.forEach((c, ci)=>{
         const t = ci/(path.length-1);
         const tangent = path[Math.min(ci+1,path.length-1)].clone().sub(path[Math.max(ci-1,0)]).normalize();
@@ -483,16 +463,46 @@ function buildRibbon(){
         }
       });
       const n2 = gridNormals(g2, path.length, nv);
-      for(let i=0;i<g2.length;i++) pushStatic(g2[i], n2[i], c2[i], MAT.RIBBON, 0.16, rand(0.85,1.0));
+      for(let i=0;i<g2.length;i++) pushStatic(g2[i], n2[i], c2[i], MAT.RIBBON);
     }
   }
-  for(let i=0;i<500;i++){
+  for(let i=0;i<900;i++){
     const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
-    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0x9d6fe0), MAT.RIBBON, 0.16, 0.85);
+    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0x9d6fe0), MAT.RIBBON);
   }
 }
 
-/* ============ arranjo: anéis de lírios no domo ============ */
+/* ================= borboleta (campo radial do original) ================= */
+const BUTTERFLY_SPAN = 1.35, BUTTERFLY_FLAPS = 30;
+const wingLocal = [], wingColor = [];
+{
+  const half = BUTTERFLY_SPAN/2, spacing = 0.045;
+  const foreK = [-12,2,22,42,58,72], foreV = [0.40,0.74,0.96,1.08,0.80,0.0];
+  const hindK = [-84,-70,-48,-28,-8,6], hindV = [0.0,0.55,0.80,0.80,0.66,0.0];
+  for(let gx = spacing*0.75/half; gx < 1.1; gx += spacing*0.75/half){
+    for(let gz = -1.1; gz < 1.1; gz += spacing*0.75/half){
+      const r = Math.hypot(gx,gz), a = Math.atan2(gz,gx)*180/Math.PI;
+      const fore = interpKnots(a, foreK, foreV), hind = interpKnots(a, hindK, hindV);
+      const limit = Math.max(fore, hind);
+      if(r >= limit || limit <= 0) continue;
+      const q = r/limit;
+      let col = mixc(0x78deff, 0x1a78f6, smoothstep(0.10,0.62,q));
+      col.lerp(C(0x162254), smoothstep(0.80,0.88,q));
+      if(smoothstep(0.90,0.93,q) > 0 && Math.sin(a*0.42) > 0.75) col.lerp(C(0xe6f0ff), smoothstep(0.90,0.93,q));
+      wingLocal.push([gx*half, gz*half]);
+      wingColor.push(col);
+    }
+  }
+}
+function butterflyPath(seconds){
+  const phase = TAU*seconds/LOOP_SECONDS;
+  const early = Math.max(0, -seconds/INTRO_SECONDS);
+  const orbit = phase - TAU*INTRO_TURNS*Math.pow(early,1.6);
+  const height = 2.15 + 0.28*Math.sin(2*phase+0.6) + 0.10*Math.sin(5*phase);
+  return V3(2.30*Math.sin(orbit) - 5.0*Math.pow(early,7), height - 6.6*Math.pow(early,1.4), (1.9+0.5*early)*Math.cos(orbit));
+}
+
+/* ================= arranjo ================= */
 const LILY_RINGS = [ [3, 27, 30], [6, 70, 0] ];
 const lilyDirs = [];
 for(const [count, polar, turn] of LILY_RINGS){
@@ -504,11 +514,26 @@ buildPaper();
 buildRibbon();
 buildLeaves(lilyDirs);
 lilyDirs.forEach((axis, i)=>{
-  buildLily(axis, i % 2 === 0 ? 'white' : 'purple', 0.55 + i*0.05);
+  const order = lerp(0.30, 0, i/(lilyDirs.length-1));
+  buildLily(axis, i % 2 === 0 ? 'white' : 'purple', order);
 });
 
-/* ============ geometria e shader ============ */
-const count = P.mat.length;
+/* ================= cena e renderização em grade ================= */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:false, alpha:false });
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x050505, 1);
+app.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 1.6;
+controls.maxDistance = 30;
+let dragging = false, lastDragEnd = -10;
+controls.addEventListener('start', ()=> dragging = true);
+controls.addEventListener('end', ()=>{ dragging = false; lastDragEnd = clock.getElapsedTime(); });
+
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3));
 geo.setAttribute('aPosOpen', new THREE.Float32BufferAttribute(P.posOpen, 3));
@@ -516,239 +541,457 @@ geo.setAttribute('aNormal', new THREE.Float32BufferAttribute(P.nrm, 3));
 geo.setAttribute('aNormalOpen', new THREE.Float32BufferAttribute(P.nrmOpen, 3));
 geo.setAttribute('aColor', new THREE.Float32BufferAttribute(P.color, 3));
 geo.setAttribute('aMat', new THREE.Float32BufferAttribute(P.mat, 1));
-geo.setAttribute('aDelay', new THREE.Float32BufferAttribute(P.delay, 1));
 geo.setAttribute('aBloom', new THREE.Float32BufferAttribute(P.bloom, 1));
-geo.setAttribute('aSize', new THREE.Float32BufferAttribute(P.size, 1));
+geo.setAttribute('aArrive', new THREE.Float32BufferAttribute(P.arrive, 1));
+geo.setAttribute('aRank', new THREE.Float32BufferAttribute(P.rank, 1));
+const TOTAL_POINTS = P.mat.length;
 
-const uniforms = {
-  uTime:{ value:0 }, uProgress:{ value:0 }, uBloom:{ value:0 },
-  uAtlas:{ value:makeAtlas() }, uPixelRatio:{ value:renderer.getPixelRatio() },
-  uScale:{ value: innerHeight*0.5 }
-};
-const mat = new THREE.ShaderMaterial({
-  uniforms, transparent:true, depthWrite:true,
-  vertexShader:`
-    attribute vec3 aPosOpen; attribute vec3 aNormal; attribute vec3 aNormalOpen;
-    attribute vec3 aColor; attribute float aMat; attribute float aDelay;
-    attribute float aBloom; attribute float aSize;
-    uniform float uTime; uniform float uProgress; uniform float uBloom;
-    uniform float uPixelRatio; uniform float uScale;
-    varying vec3 vColor; varying float vMat; varying float vFade; varying float vPx;
-    float ease(float t){ return 1.0 - pow(1.0-t, 3.0); }
-    void main(){
-      float bloomLocal = aBloom > 0.0 ? clamp((uBloom - (aBloom-0.55)*0.6) / 0.45, 0.0, 1.0) : 1.0;
-      bloomLocal = ease(bloomLocal);
-      vec3 target = mix(position, aPosOpen, bloomLocal);
-      vec3 nrm = normalize(mix(aNormal, aNormalOpen, bloomLocal));
-      float local = clamp((uProgress - aDelay) / 0.30, 0.0, 1.0);
-      float e = ease(local);
-      vec3 start = target + vec3(
-        sin(aDelay*91.0)*4.5 - 3.5,
-        2.2 + cos(aDelay*57.0)*2.0,
-        sin(aDelay*73.0)*3.0);
-      vec3 p = mix(start, target, e);
-      float wob = (1.0-e) * 0.4;
-      p.x += sin(uTime*2.1 + aDelay*40.0) * wob;
-      p.y += cos(uTime*1.7 + aDelay*31.0) * wob;
-      p.y += sin(uTime*0.8 + target.x*1.4 + target.z*1.1) * 0.02 * e; // respiro
-      vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      vec3 viewDir = normalize(-mv.xyz);
-      vec3 nView = normalize(normalMatrix * nrm);
-      vec3 keyL = normalize(vec3(-0.50, 0.68, 0.54));
-      vec3 rimL = normalize(vec3(0.80, 0.35, 0.10));
-      float diff = max(dot(nView, keyL), 0.0);
-      float rim = pow(1.0 - abs(dot(nView, viewDir)), 2.0) * max(dot(nView, rimL), 0.0);
-      float outline = mix(0.55, 1.0, smoothstep(0.0, 0.35, abs(dot(nView, viewDir))));
-      float shade = (0.38 + 0.72*diff + 0.38*rim) * 1.22 * outline;
-      vColor = aColor * shade;
-      vMat = aMat; vFade = smoothstep(0.0, 0.10, local);
-      float px = aSize * uPixelRatio * (uScale / -mv.z) * 0.145;
-      vPx = px;
-      gl_PointSize = clamp(px, 1.0, 130.0);
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader:`
-    uniform sampler2D uAtlas;
-    varying vec3 vColor; varying float vMat; varying float vFade; varying float vPx;
-    void main(){
-      float level = vPx < 15.0 ? 0.0 : (vPx < 42.0 ? 1.0 : 2.0);
-      vec2 uv = vec2((vMat + gl_PointCoord.x) / ${NMAT}.0, 1.0 - (level + gl_PointCoord.y) / 3.0);
-      vec4 tex = texture2D(uAtlas, uv);
-      if(tex.a < 0.32) discard;
-      gl_FragColor = vec4(vColor, tex.a * vFade);
-    }`
-});
-const bouquet = new THREE.Points(geo, mat);
-scene.add(bouquet);
-
-/* ============ borboleta morpho (pontos, como no original) ============ */
-function buildWing(sign){
-  const pts = [], cols = [];
-  const ns = 26, nv = 16;
-  for(let i=0;i<ns;i++){
-    const s = i/(ns-1);
-    for(let j=0;j<nv;j++){
-      const v = -1 + 2*j/(nv-1);
-      const upper = v > -0.15;
-      const span = upper ? 0.62 : 0.44;
-      const wdt = span*Math.sin(Math.PI*Math.pow(s,0.75)) * (upper ? 1 : 0.8);
-      const x = sign*(0.05 + s*0.62);
-      const y = (upper ? 0.16 : -0.20) + v*wdt*0.55 + 0.10*Math.sin(s*2.4);
-      const z = 0.06*Math.sin(s*3.0)*(1-Math.abs(v));
-      pts.push(x,y,z);
-      const edge = Math.pow(Math.abs(v), 2.2);
-      let col = mixc(0x1a78f6, 0x78deff, 1-s*0.7);
-      col.lerp(C(0x162254), edge*0.85);
-      cols.push(col.r, col.g, col.b);
+const SHADE_COMMON = `
+  attribute vec3 aPosOpen; attribute vec3 aNormal; attribute vec3 aNormalOpen;
+  attribute vec3 aColor; attribute float aMat; attribute float aBloom;
+  attribute float aArrive; attribute float aRank;
+  uniform float uT; uniform float uBloomT; uniform float uPhase; uniform float uShare; uniform float uPaperShare;
+  uniform float uFlapCos; uniform float uFlapSin;
+  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.60; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
+  float shineOf(float m){ if(m<0.5) return 0.13; if(m<1.5) return 0.25; if(m<2.5) return 0.12; if(m<3.5) return 0.10; if(m<4.5) return 0.38; if(m<5.5) return 0.30; return 0.20; }
+  varying vec3 vColor; varying float vMat; varying float vGlint; varying float vDepth;
+  float sstep(float lo, float hi, float x){ float t = clamp((x-lo)/(hi-lo), 0.0, 1.0); return t*t*(3.0-2.0*t); }
+  void computePoint(out vec3 worldPos, out vec3 shaded, out float glint, out float depth){
+    float opened = sstep(0.0, 1.0, (uBloomT - ${BLOOM_START}) / ${(BLOOM_END-BLOOM_START).toFixed(2)} * 1.30 - aBloom);
+    float breath = 1.0 - ${BREATH} * (0.5 + 0.5*sin(2.0*uPhase + aBloom*17.0));
+    float bl = (aMat == 2.0 || aMat == 3.0 || aMat == 4.0 || aMat == 5.0) ? 1.0 : opened*breath;
+    vec3 target = mix(position, aPosOpen, bl);
+    if(aMat == 5.0){
+      float ax = abs(target.x);
+      target = vec3(target.x * uFlapCos, ax * uFlapSin + target.y, target.z);
     }
+    vec3 nrm = normalize(mix(aNormal, aNormalOpen, bl));
+    worldPos = target;
+    vec4 mv = modelViewMatrix * vec4(target, 1.0);
+    depth = -mv.z;
+    vec3 viewDir = normalize(-mv.xyz);
+    vec3 nView = normalize(normalMatrix * nrm);
+    float facing = dot(nView, viewDir);
+    if(facing < 0.0) nView = -nView;
+    vec3 keyL = normalize(vec3(-0.50, 0.68, 0.54));
+    vec3 rimL = normalize(vec3(0.80, 0.35, 0.10));
+    float diffuse = max((dot(nView, keyL) + 0.35) / 1.35, 0.0);
+    float rim = max(dot(nView, rimL), 0.0) * pow(1.0 - abs(facing), 2.0);
+    float mirror = pow(max(dot(nView, normalize(keyL + viewDir)), 0.0), 24.0);
+    float amb = ambOf(aMat);
+    float shine = shineOf(aMat);
+    float light = amb + (1.10 - amb)*diffuse + 0.30*rim;
+    vec3 col = aColor * light;
+    if(aMat == 0.0 || aMat == 6.0){
+      float shadow = clamp(1.05 - light, 0.0, 0.5) * 2.0;
+      col *= 1.0 + shadow * (vec3(0.925, 0.502, 0.722) - 1.0);
+    }
+    col += shine * mirror;
+    glint = aMat == 6.0 ? sstep(0.90, 0.985, mirror) : 0.0;
+    float age = (uT - aArrive) * ${INTRO_SECONDS.toFixed(1)};
+    if(uT < 1.0 && age >= 0.0){
+      float fresh = exp(-age / ${INTRO_GLOW});
+      col = mix(col, vec3(1.0, 0.957, 0.973), 0.7*fresh);
+    }
+    shaded = col;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
-  g.setAttribute('aColor', new THREE.Float32BufferAttribute(cols,3));
-  const m = new THREE.ShaderMaterial({
-    uniforms:{ uAtlas:uniforms.uAtlas, uPixelRatio:uniforms.uPixelRatio, uScale:uniforms.uScale },
-    transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    vertexShader:`
-      attribute vec3 aColor; uniform float uPixelRatio; uniform float uScale;
-      varying vec3 vColor; varying float vPx;
-      void main(){
-        vColor = aColor;
-        vec4 mv = modelViewMatrix * vec4(position,1.0);
-        float px = uPixelRatio * (uScale / -mv.z) * 0.13;
-        vPx = px;
-        gl_PointSize = clamp(px, 1.0, 160.0);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader:`
-      uniform sampler2D uAtlas; varying vec3 vColor; varying float vPx;
-      void main(){
-        float level = vPx < 15.0 ? 0.0 : (vPx < 42.0 ? 1.0 : 2.0);
-        vec2 uv = vec2((5.0 + gl_PointCoord.x) / ${NMAT}.0, 1.0 - (level + gl_PointCoord.y) / 3.0);
-        vec4 tex = texture2D(uAtlas, uv);
-        if(tex.a < 0.32) discard;
-        gl_FragColor = vec4(vColor, tex.a);
-      }`
-  });
-  return new THREE.Points(g, m);
-}
-const butterfly = new THREE.Group();
-const wingR = buildWing(1), wingL = buildWing(-1);
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.34, 3, 8), new THREE.MeshBasicMaterial({ color:0x1c2440 }));
-body.rotation.x = Math.PI/2.3;
-butterfly.add(wingR, wingL, body);
-butterfly.scale.setScalar(1.35);
-scene.add(butterfly);
-
-/* poeira do rastro */
-const TRAIL = 320;
-const trailPos = new Float32Array(TRAIL*3), trailBirth = new Float32Array(TRAIL).fill(-10);
-const trailGeo = new THREE.BufferGeometry();
-trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos,3));
-trailGeo.setAttribute('aBirth', new THREE.BufferAttribute(trailBirth,1));
-const trailMat = new THREE.ShaderMaterial({
-  uniforms:{ uTime:uniforms.uTime, uPixelRatio:uniforms.uPixelRatio, uScale:uniforms.uScale },
-  transparent:true, depthWrite:false,
-  vertexShader:`
-    attribute float aBirth; uniform float uTime; uniform float uPixelRatio; uniform float uScale; varying float vA;
+  bool visibleNow(){
+    if(uT < 1.0 && (uT - aArrive) * ${INTRO_SECONDS.toFixed(1)} < 0.0) return false;
+    float share = aMat == 3.0 ? uPaperShare : uShare;
+    return aRank <= share;
+  }
+`;
+const sharedUniforms = {
+  uT:{ value:0 }, uBloomT:{ value:0 }, uPhase:{ value:0 },
+  uShare:{ value:1 }, uPaperShare:{ value:1 },
+  uFlapCos:{ value:1 }, uFlapSin:{ value:0 },
+};
+/* passe A1: frente (material, glint, profundidade) */
+const matFront = new THREE.ShaderMaterial({
+  uniforms: sharedUniforms, depthTest:true, depthWrite:true,
+  vertexShader: SHADE_COMMON + `
     void main(){
-      float age = uTime - aBirth;
-      vA = clamp(1.0 - age/2.8, 0.0, 1.0);
-      vec4 mv = modelViewMatrix * vec4(position,1.0);
-      gl_PointSize = clamp((0.5 + age*0.5) * uPixelRatio * (uScale / -mv.z) * 0.06, 1.0, 60.0);
-      gl_Position = projectionMatrix * mv;
+      vec3 wp, sh; float gl, dep;
+      computePoint(wp, sh, gl, dep);
+      vColor = sh; vMat = aMat; vGlint = gl; vDepth = dep;
+      if(!visibleNow()){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      gl_PointSize = 1.0;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vColor; varying float vMat; varying float vGlint; varying float vDepth;
+    void main(){ gl_FragColor = vec4(vMat, vGlint, vDepth, 1.0); }`
+});
+const SHADE_COMMON3 = SHADE_COMMON
+  .replace(/attribute /g, 'in ')
+  .replace(/varying /g, 'out ');
+/* passe A2: média de cor dos pontos da frente */
+const matAvg = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { ...sharedUniforms, uFront:{ value:null }, uGrid:{ value:new THREE.Vector2(1,1) }, uZoom:{ value:1 } },
+  depthTest:false, depthWrite:false, transparent:true, blending:THREE.CustomBlending,
+  blendSrc:THREE.OneFactor, blendDst:THREE.OneFactor,
+  vertexShader: SHADE_COMMON3 + `
+    uniform sampler2D uFront; uniform vec2 uGrid; uniform float uZoom;
+    void main(){
+      vec3 wp, sh; float gl, dep;
+      computePoint(wp, sh, gl, dep);
+      vColor = sh; vMat = aMat; vGlint = gl; vDepth = dep;
+      if(!visibleNow()){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      vec4 clip = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
+      vec2 cell = floor((clip.xy/clip.w*0.5 + 0.5) * uGrid);
+      float frontDepth = texelFetch(uFront, ivec2(cell), 0).b;
+      if(frontDepth <= 0.0 || dep > frontDepth + 0.040/sqrt(uZoom)){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      gl_PointSize = 1.0;
+      gl_Position = clip;
+    }`,
+  fragmentShader: `
+    in vec3 vColor; out vec4 fragColor;
+    void main(){ fragColor = vec4(vColor, 1.0); }`
+});
+const pointsFront = new THREE.Points(geo, matFront);
+const pointsAvg = new THREE.Points(geo, matAvg);
+pointsFront.frustumCulled = false; pointsAvg.frustumCulled = false;
+scene.add(pointsFront); scene.add(pointsAvg);
+
+/* borboleta como pontos na mesma grade */
+const bCount = wingLocal.length*2 + 260;
+const bGeo = new THREE.BufferGeometry();
+{
+  const pos = new Float32Array(bCount*3), col = new Float32Array(bCount*3), nrm = new Float32Array(bCount*3);
+  const mat = new Float32Array(bCount).fill(MAT.WING);
+  const bloom = new Float32Array(bCount), arrive = new Float32Array(bCount).fill(-1), rank = new Float32Array(bCount);
+  wingLocal.forEach((w,i)=>{
+    pos.set([w[0], 0, w[1]], i*3); nrm.set([0,1,0], i*3);
+    const c = wingColor[i]; col.set([c.r,c.g,c.b], i*3); rank[i] = rng();
+    const j = wingLocal.length + i;
+    pos.set([-w[0], 0, w[1]], j*3); nrm.set([0,1,0], j*3);
+    col.set([c.r,c.g,c.b], j*3); rank[j] = rng();
+  });
+  const half = BUTTERFLY_SPAN/2;
+  const bodyPath = [V3(0,0,-0.52*half), V3(0,0.02*half,0), V3(0,0.02*half,0.46*half)];
+  const bt = tube(bodyPath, [0.02,0.06,0.07,0.10,0.07,0.05].map(r=>r*half), 0.02);
+  const startBody = wingLocal.length*2;
+  bt.pts.slice(0, 200).forEach((p,i)=>{
+    pos.set([p.x,p.y,p.z], (startBody+i)*3);
+    nrm.set([bt.nrms[i].x,bt.nrms[i].y,bt.nrms[i].z], (startBody+i)*3);
+    col.set([0.36,0.27,0.24], (startBody+i)*3); rank[startBody+i] = rng();
+  });
+  for(const sign of [-1,1]){
+    const ant = tube([V3(0,0.03*half,0.42*half), V3(sign*0.12*half,0.12*half,0.62*half), V3(sign*0.24*half,0.16*half,0.80*half)], [0.012], 0.02);
+    ant.pts.slice(0,30).forEach((p,i)=>{
+      const idx = startBody+200+(sign<0?0:30)+i;
+      if(idx >= bCount) return;
+      pos.set([p.x,p.y,p.z], idx*3); nrm.set([0,1,0], idx*3);
+      col.set([0.36,0.27,0.24], idx*3); rank[idx] = rng();
+    });
+  }
+  bGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  bGeo.setAttribute('aPosOpen', new THREE.BufferAttribute(pos.slice(),3));
+  bGeo.setAttribute('aNormal', new THREE.BufferAttribute(nrm,3));
+  bGeo.setAttribute('aNormalOpen', new THREE.BufferAttribute(nrm.slice(),3));
+  bGeo.setAttribute('aColor', new THREE.BufferAttribute(col,3));
+  bGeo.setAttribute('aMat', new THREE.BufferAttribute(mat,1));
+  bGeo.setAttribute('aBloom', new THREE.BufferAttribute(bloom,1));
+  bGeo.setAttribute('aArrive', new THREE.BufferAttribute(arrive,1));
+  bGeo.setAttribute('aRank', new THREE.BufferAttribute(rank,1));
+}
+const butterflyFront = new THREE.Points(bGeo, matFront);
+const butterflyAvg = new THREE.Points(bGeo, matAvg);
+butterflyFront.frustumCulled = false; butterflyAvg.frustumCulled = false;
+scene.add(butterflyFront); scene.add(butterflyAvg);
+
+/* atlas de caracteres + tabela de tokens */
+function buildCharAtlas(){
+  const chars = [...new Set(TOKENS.flat().join(''))].sort();
+  const cols = 16, cell = 64;
+  const rows = Math.ceil(chars.length/cols);
+  const c = document.createElement('canvas'); c.width = cols*cell; c.height = rows*cell;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0,0,c.width,c.height);
+  g.fillStyle = '#fff'; g.textAlign='center'; g.textBaseline='middle';
+  g.font = 'bold 46px "DejaVu Sans Mono", monospace';
+  chars.forEach((ch,i)=>{
+    g.fillText(ch, (i%cols)*cell+cell/2, Math.floor(i/cols)*cell+cell/2);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+  const maxLen = Math.max(...TOKENS.flat().map(t=> [...t].length));
+  const data = new Uint8Array(NMAT*3*maxLen);
+  const lens = [];
+  TOKENS.forEach((group,m)=> group.forEach((tok,lv)=>{
+    const arr = [...tok];
+    lens.push(arr.length);
+    arr.forEach((ch,i)=>{ data[(m*3+lv)*maxLen+i] = chars.indexOf(ch); });
+  }));
+  const tokenTex = new THREE.DataTexture(data, maxLen, NMAT*3, THREE.RedFormat, THREE.UnsignedByteType);
+  tokenTex.minFilter = THREE.NearestFilter; tokenTex.magFilter = THREE.NearestFilter;
+  tokenTex.needsUpdate = true;
+  return { tex, tokenTex, cols, rows, maxLen, lens };
+}
+const atlas = buildCharAtlas();
+
+/* passe B: compõe a grade de caracteres */
+const compUniforms = {
+  uFront:{ value:null }, uAvg:{ value:null },
+  uAtlas:{ value:atlas.tex }, uTokens:{ value:atlas.tokenTex },
+  uGrid:{ value:new THREE.Vector2(1,1) }, uClose:{ value:0 },
+  uLens:{ value: atlas.lens },
+};
+const compScene = new THREE.Scene();
+const compCam = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+function compFragment(cellW, cellH){ return `
+    out vec4 fragColor;
+    uniform sampler2D uFront; uniform sampler2D uAvg; uniform sampler2D uAtlas; uniform sampler2D uTokens;
+    uniform vec2 uGrid; uniform float uClose; uniform int uLens[${NMAT*3}];
+    float sstep(float lo, float hi, float x){ float t = clamp((x-lo)/(hi-lo), 0.0, 1.0); return t*t*(3.0-2.0*t); }
+    vec4 frontAt(ivec2 c){ return texelFetch(uFront, clamp(c, ivec2(0), ivec2(uGrid)-1), 0); }
+    vec4 avgAt(ivec2 c){ return texelFetch(uAvg, clamp(c, ivec2(0), ivec2(uGrid)-1), 0); }
+    void main(){
+      vec2 res = vec2(textureSize(uFront, 0)) * vec2(1.0);
+      vec2 frag = gl_FragCoord.xy;
+      vec2 cellSize = vec2(${cellW.toFixed(1)}, ${cellH.toFixed(1)});
+      ivec2 cell = ivec2(frag / cellSize);
+      vec4 fr = frontAt(cell);
+      vec4 av = avgAt(cell);
+      float depth = fr.b;
+      vec3 color = vec3(0.0);
+      float material = fr.r;
+      float sparkle = 0.0;
+      bool filled = fr.a > 0.5 && depth > 0.0;
+      if(filled){
+        color = av.a > 0.5 ? av.rgb / av.a : vec3(0.0);
+        sparkle = fr.g > 0.2 ? fr.g : 0.0;
+        if(sparkle > 0.45) material = 6.0;
+      } else {
+        /* fechamento de vãos */
+        vec4 l = frontAt(cell+ivec2(-1,0)), r = frontAt(cell+ivec2(1,0));
+        vec4 u = frontAt(cell+ivec2(0,1)), d = frontAt(cell+ivec2(0,-1));
+        bool done = false;
+        if(l.b > 0.0 && r.b > 0.0 && abs(l.b-r.b) < 0.16){
+          vec4 la = avgAt(cell+ivec2(-1,0)), ra = avgAt(cell+ivec2(1,0));
+          color = 0.5*((la.a>0.5? la.rgb/la.a : vec3(0.0)) + (ra.a>0.5? ra.rgb/ra.a : vec3(0.0)));
+          material = l.r; depth = max(l.b, r.b); filled = true; done = true;
+        }
+        if(!done && u.b > 0.0 && d.b > 0.0 && abs(u.b-d.b) < 0.16){
+          vec4 ua = avgAt(cell+ivec2(0,1)), da = avgAt(cell+ivec2(0,-1));
+          color = 0.5*((ua.a>0.5? ua.rgb/ua.a : vec3(0.0)) + (da.a>0.5? da.rgb/da.a : vec3(0.0)));
+          material = u.r; depth = max(u.b, d.b); filled = true;
+        }
+      }
+      if(!filled){ fragColor = vec4(0.02, 0.02, 0.02, 1.0); return; }
+      /* outline por contato */
+      float closest = 1e5;
+      closest = min(closest, frontAt(cell+ivec2(-1,0)).b > 0.0 ? frontAt(cell+ivec2(-1,0)).b : 1e5);
+      closest = min(closest, frontAt(cell+ivec2(1,0)).b > 0.0 ? frontAt(cell+ivec2(1,0)).b : 1e5);
+      closest = min(closest, frontAt(cell+ivec2(0,1)).b > 0.0 ? frontAt(cell+ivec2(0,1)).b : 1e5);
+      closest = min(closest, frontAt(cell+ivec2(0,-1)).b > 0.0 ? frontAt(cell+ivec2(0,-1)).b : 1e5);
+      float contact = 1.0 - ${OUTLINE} * sstep(0.10, 0.50, depth - closest);
+      color *= contact * ${BRIGHTNESS};
+      color = mix(color, vec3(1.0), min(sparkle, 1.0));
+      float light = dot(color, vec3(0.30, 0.59, 0.11)) * 255.0;
+      if(light < 6.0){ fragColor = vec4(0.02, 0.02, 0.02, 1.0); return; }
+      float heightFrac = 1.0 - frag.y / (uGrid.y * cellSize.y);
+      color *= 1.0 - 0.92 * uClose * sstep(0.76, 0.93, heightFrac);
+      int mat = int(material + 0.5);
+      int level = light > 118.0 ? 2 : (light > 52.0 ? 1 : 0);
+      int tokRow = mat*3 + level;
+      int len = uLens[tokRow];
+      int idx = (cell.x + 5*cell.y) % len;
+      int ch = int(texelFetch(uTokens, ivec2(idx, tokRow), 0).r * 255.0 + 0.5);
+      vec2 inCell = fract(frag / cellSize);
+      vec2 aUv = vec2((float(ch % ${atlas.cols}) + inCell.x) / ${atlas.cols}.0,
+                      1.0 - (float(ch / ${atlas.cols}) + (1.0-inCell.y)) / ${atlas.rows}.0);
+      float ink = texture(uAtlas, aUv).r;
+      vec3 outc = color * (${CELL_FILL} + (1.0-${CELL_FILL}) * ink);
+      fragColor = vec4(outc, 1.0);
+    }`; }
+const compMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: compUniforms, depthTest:false, depthWrite:false,
+  vertexShader:`void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: compFragment(8, 13)
+});
+compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), compMat));
+
+/* partículas da intro (voam do rastro da borboleta) */
+const introCount = Math.min(INTRO_DOTS, TOTAL_POINTS);
+const introGeo = new THREE.BufferGeometry();
+{
+  const pos = new Float32Array(introCount*3), start = new Float32Array(introCount*3);
+  const col = new Float32Array(introCount*3), launch = new Float32Array(introCount), arrive = new Float32Array(introCount);
+  const drift = new Float32Array(introCount*3);
+  const trailPts = [];
+  for(let i=0;i<240;i++) trailPts.push(butterflyPath((i/239 - 1.0)*INTRO_SECONDS));
+  const picks = [];
+  for(let i=0;i<TOTAL_POINTS;i++) picks.push(i);
+  picks.sort(()=> rng()-0.5);
+  for(let k=0;k<introCount;k++){
+    const i = picks[k];
+    pos.set([P.posOpen[i*3], P.posOpen[i*3+1], P.posOpen[i*3+2]], k*3);
+    col.set([P.color[i*3], P.color[i*3+1], P.color[i*3+2]], k*3);
+    const arr = INTRO_FLIGHT + clamp01(P.arrive[i])*(0.98-INTRO_FLIGHT);
+    arrive[k] = arr;
+    const ln = arr - INTRO_FLIGHT;
+    launch[k] = ln;
+    const tp = trailPts[Math.max(0, Math.min(239, Math.round(ln*239)))];
+    start.set([tp.x + rand(-0.25,0.25), tp.y + rand(-0.25,0.25), tp.z + rand(-0.25,0.25)], k*3);
+    drift.set([rand(-0.35,0.35), rand(0.05,0.5), rand(-0.35,0.35)], k*3);
+  }
+  introGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  introGeo.setAttribute('aStart', new THREE.BufferAttribute(start,3));
+  introGeo.setAttribute('aColor', new THREE.BufferAttribute(col,3));
+  introGeo.setAttribute('aLaunch', new THREE.BufferAttribute(launch,1));
+  introGeo.setAttribute('aArrive', new THREE.BufferAttribute(arrive,1));
+  introGeo.setAttribute('aDrift', new THREE.BufferAttribute(drift,3));
+}
+const introMat = new THREE.ShaderMaterial({
+  uniforms:{ uT:{ value:0 }, uPx:{ value:1 } },
+  transparent:true, depthWrite:false, depthTest:false,
+  vertexShader:`
+    attribute vec3 aStart; attribute vec3 aColor; attribute float aLaunch; attribute float aArrive; attribute vec3 aDrift;
+    uniform float uT; uniform float uPx; varying vec3 vColor; varying float vOn;
+    void main(){
+      float p = 1.0 + (uT - aArrive) / ${INTRO_FLIGHT};
+      vOn = (p > 0.0 && p < 1.0) ? 1.0 : 0.0;
+      float e = p*p*(3.0-2.0*p);
+      vec3 wp = mix(aStart, position, e) + aDrift * sin(3.14159*p);
+      float peak = max(max(aColor.r, aColor.g), max(aColor.b, 0.004));
+      vec3 tint = aColor * max(1.0, 0.725/peak);
+      vColor = mix(vec3(0.59, 0.89, 1.0), tint, 1.0 - 0.85*pow(1.0-p, 1.5));
+      vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+      gl_PointSize = vOn > 0.5 ? clamp(2.6 * uPx * (10.0 / -mv.z), 1.0, 7.0) : 0.0;
+      gl_Position = vOn > 0.5 ? projectionMatrix * mv : vec4(2.0,2.0,2.0,1.0);
     }`,
   fragmentShader:`
-    varying float vA;
+    varying vec3 vColor; varying float vOn;
     void main(){
-      vec2 d = gl_PointCoord - 0.5;
-      if(dot(d,d) > 0.25) discard;
-      gl_FragColor = vec4(0.59, 0.89, 1.0, vA*0.75);
+      if(vOn < 0.5) discard;
+      gl_FragColor = vec4(vColor, 0.9);
     }`
 });
-scene.add(new THREE.Points(trailGeo, trailMat));
-let trailIdx = 0;
+const introPoints = new THREE.Points(introGeo, introMat);
+introPoints.frustumCulled = false;
+const introScene = new THREE.Scene();
+introScene.add(introPoints);
 
-/* ============ animação (loop de 11s, closeups, intro) ============ */
+/* ================= grade e alvos ================= */
+let rtFront = null, rtAvg = null, grid = { cols:0, rows:0, cellW:8, cellH:13 };
+function setupGrid(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h);
+  const cellW = Math.max(5, Math.round(w/170));
+  const cellH = Math.round(cellW*1.58);
+  const cols = Math.ceil(w/cellW), rows = Math.ceil(h/cellH);
+  grid = { cols, rows, cellW, cellH };
+  if(rtFront) rtFront.dispose();
+  if(rtAvg) rtAvg.dispose();
+  rtFront = new THREE.WebGLRenderTarget(cols, rows, { type:THREE.FloatType, depthBuffer:true });
+  rtAvg = new THREE.WebGLRenderTarget(cols, rows, { type:THREE.FloatType, depthBuffer:false });
+  matAvg.uniforms.uFront.value = rtFront.texture;
+  matAvg.uniforms.uGrid.value.set(cols, rows);
+  compUniforms.uFront.value = rtFront.texture;
+  compUniforms.uAvg.value = rtAvg.texture;
+  compUniforms.uGrid.value.set(cols, rows);
+  compMat.fragmentShader = compFragment(cellW, cellH);
+  compMat.needsUpdate = true;
+  camera.aspect = w/h;
+  const focal = w * CAMERA_DISTANCE / VIEW_WIDTH;
+  camera.fov = 2*Math.atan((h/2)/focal) * 180/Math.PI;
+  camera.updateProjectionMatrix();
+  introMat.uniforms.uPx.value = Math.min(devicePixelRatio, 2);
+}
+setupGrid();
+addEventListener('resize', setupGrid);
+
+/* ================= animação ================= */
 const clock = new THREE.Clock();
-let formed = false;
-const LOOP = 11.0, INTRO = 4.0;
-const CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88];
-const closeupTarget = lilyCenters[1] || V3(0,1.5,0);
-const baseTarget = V3(0, -0.6, 0);
+const hud2 = document.getElementById('hud2');
+let formed = false, detail = 1.0, lastT = 0;
+const hero = lilyCenters[1] || V3(0,1.6,0);
+const baseTarget = V3(0, -CENTER_HEIGHT+0.35, 0);
+function closeness(phase, t){
+  if(t < 1) return 0;
+  const [begin, full, leave, end] = CLOSEUP_TIMES;
+  const u = phase/TAU;
+  return smoothstep(begin, full, u) * smoothstep(end, leave, u);
+}
 function animate(){
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
-  uniforms.uTime.value = t;
-  uniforms.uProgress.value = Math.min(t/6.5, 1);
-  uniforms.uBloom.value = smoothstep(2.2, 7.5, t);
-  if(t > 7.5 && !formed){
+  const seconds = clock.getElapsedTime();
+  const dt = Math.min(seconds - lastT, 0.1); lastT = seconds;
+  const t = seconds / INTRO_SECONDS;
+  const phase = TAU * (((seconds - INTRO_SECONDS) / LOOP_SECONDS) % 1.0);
+  const phasePos = phase < 0 ? phase + TAU : phase;
+  sharedUniforms.uT.value = Math.min(t, 1);
+  sharedUniforms.uBloomT.value = Math.min(t, 1);
+  sharedUniforms.uPhase.value = phasePos;
+  introMat.uniforms.uT.value = t;
+  const close = closeness(phasePos, Math.min(t,1));
+  const zoom = Math.pow(CLOSEUP_ZOOM, close);
+  detail = Math.min(1.0, Math.max(0.45, detail * (dt > 0.85/30 ? 0.90 : 1.02)));
+  const share = Math.min(1.0, 0.85*detail*Math.pow(zoom/CLOSEUP_ZOOM, 2));
+  sharedUniforms.uShare.value = Math.max(share, 0.25);
+  sharedUniforms.uPaperShare.value = Math.min(1.0, share*2.25);
+  matAvg.uniforms.uZoom.value = zoom;
+  compUniforms.uClose.value = close;
+  if(seconds > INTRO_SECONDS + 0.6 && !formed){
     formed = true;
     document.getElementById('bilhete').classList.add('visivel');
-    document.getElementById('legenda').classList.add('visivel');
   }
-  // borboleta: espiral de entrada (1,3 voltas) e depois órbita
-  let bx, by, bz;
-  if(t < INTRO){
-    const k = t/INTRO;
-    const ang = k*1.3*TAU;
-    const rad = lerp(4.2, 1.7, k);
-    bx = Math.sin(ang)*rad - 1.2*(1-k);
-    by = lerp(2.8, 1.9, k) + Math.sin(t*2.4)*0.25;
-    bz = Math.cos(ang)*rad*0.7;
-  } else {
-    const tt = t - INTRO;
-    bx = Math.sin(tt*0.5)*1.9 + 0.3;
-    by = 2.1 + Math.sin(tt*1.4)*0.32;
-    bz = Math.cos(tt*0.5)*1.3;
-  }
-  butterfly.position.set(bx, by, bz);
-  butterfly.rotation.y = Math.cos(t*0.5)*0.8;
-  const flap = Math.sin(t*17)*0.95;
-  wingR.rotation.z = 0.2 + flap;
-  wingL.rotation.z = -0.2 - flap;
-  if(rng() < 0.9){
-    trailPos[trailIdx*3] = bx + rand(-0.09,0.09);
-    trailPos[trailIdx*3+1] = by + rand(-0.09,0.09);
-    trailPos[trailIdx*3+2] = bz + rand(-0.09,0.09);
-    trailBirth[trailIdx] = t;
-    trailIdx = (trailIdx+1) % TRAIL;
-    trailGeo.attributes.position.needsUpdate = true;
-    trailGeo.attributes.aBirth.needsUpdate = true;
-  }
-  // câmera: órbita lenta + closeups no lírio (como no vídeo)
-  if(!dragging){
-    const lt = (t % LOOP) / LOOP;
-    let zoomF = 1, target = baseTarget;
-    for(const ct of CLOSEUP_TIMES){
-      const d = Math.abs(lt - ct);
-      if(d < 0.09){
-        const k = Math.sin((1 - d/0.09) * Math.PI/2);
-        zoomF = lerp(1, PORTRAIT() ? 1/1.9 : 1/2.3, k);
-        target = baseTarget.clone().lerp(closeupTarget, k);
-      }
-    }
-    const baseDist = PORTRAIT() ? 15.5 : 11.5;
-    const az = (30 + t*9) * Math.PI/180;
-    const tilt = 30*Math.PI/180;
-    const dist = baseDist * zoomF;
-    const desired = V3(
-      target.x + Math.sin(az)*Math.cos(tilt)*dist,
-      target.y + Math.sin(tilt)*dist*0.55,
-      target.z + Math.cos(az)*Math.cos(tilt)*dist);
-    camera.position.lerp(desired, 0.045);
-    controls.target.lerp(target, 0.06);
+  /* borboleta */
+  const bSec = t < 1 ? (t-1.0)*INTRO_SECONDS : phasePos*LOOP_SECONDS/TAU;
+  const beat = Math.sin(BUTTERFLY_FLAPS*phasePos);
+  const flap = (24 + 40*beat) * Math.PI/180;
+  const cf = Math.cos(flap), sf = Math.sin(flap);
+  const ahead = butterflyPath(bSec+0.04).sub(butterflyPath(bSec-0.04));
+  ahead.y *= 0.6; ahead.normalize();
+  const side = V3(0,0,0).crossVectors(V3(-0.15,1,0.75), ahead).normalize();
+  const upv = V3(0,0,0).crossVectors(ahead, side);
+  const where = butterflyPath(bSec); where.y -= 0.05*beat;
+  const m = new THREE.Matrix4().makeBasis(side, upv, ahead).setPosition(where);
+  butterflyFront.matrixAutoUpdate = false; butterflyAvg.matrixAutoUpdate = false;
+  butterflyFront.matrix.copy(m);
+  butterflyAvg.matrix.copy(m);
+  sharedUniforms.uFlapCos.value = cf;
+  sharedUniforms.uFlapSin.value = sf;
+  /* câmera */
+  const userOrbit = dragging || (seconds - lastDragEnd < 3.5);
+  if(!userOrbit){
+    const yaw = phasePos + CLOSEUP_SLOWDOWN*Math.sin(phasePos) + START_ANGLE*Math.PI/180;
+    const tilt = CAMERA_TILT*Math.PI/180;
+    const shift = (1 - 1/zoom) / (1 - 1/CLOSEUP_ZOOM);
+    const target = baseTarget.clone().lerp(hero, shift);
+    const dist = CAMERA_DISTANCE / zoom;
+    const pos = V3(
+      target.x + Math.sin(yaw)*Math.cos(tilt)*dist,
+      target.y + Math.sin(tilt)*dist,
+      target.z + Math.cos(yaw)*Math.cos(tilt)*dist);
+    camera.position.lerp(pos, 0.12);
+    controls.target.lerp(target, 0.12);
   }
   controls.update();
+  /* HUD */
+  const bloomMean = smoothstep(0,1,(Math.min(t,1)-BLOOM_START)/(BLOOM_END-BLOOM_START)*1.3 - 0.15);
+  const yawDeg = (phasePos + CLOSEUP_SLOWDOWN*Math.sin(phasePos) + START_ANGLE*Math.PI/180)*180/Math.PI % 360;
+  hud2.textContent = `rotation ${yawDeg.toFixed(2).padStart(6,'0')}°   bloom ${(bloomMean*100).toFixed(0).padStart(3,' ')}%\nletters ${(TOTAL_POINTS + bCount).toLocaleString('pt-BR')}`;
+  /* passes */
+  pointsFront.visible = true; butterflyFront.visible = true;
+  pointsAvg.visible = false; butterflyAvg.visible = false;
+  renderer.setRenderTarget(rtFront);
+  renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
+  pointsFront.visible = false; butterflyFront.visible = false;
+  pointsAvg.visible = true; butterflyAvg.visible = true;
+  renderer.setRenderTarget(rtAvg);
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x050505, 1);
+  renderer.render(compScene, compCam);
+  if(t < 1.02) renderer.render(introScene, camera);
 }
 animate();
-
-addEventListener('resize', ()=>{
-  camera.aspect = innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  uniforms.uScale.value = innerHeight*0.5;
-});
 </script>
 </body>
 </html>
