@@ -1075,7 +1075,7 @@ function animate(){
       renderer.readRenderTargetPixels(rtAvg, 0, Math.floor(gridRows/2), gridCols, 1, buf3);
       let anyAvg = false;
       for(let i=0;i<buf3.length;i++) if(buf3[i] !== 0){ anyAvg = true; break; }
-      if(!any || !anyAvg){ fallbackMode = true; errBox.textContent = 'modo simples ativado (grade indisponível neste aparelho)'; }
+      if(!any || !anyAvg){ fallbackMode = true; }
     } catch(e) { /* segue sem fallback */ }
   }
   if(fallbackMode){
