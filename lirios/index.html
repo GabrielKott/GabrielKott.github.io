@@ -641,7 +641,7 @@ const matAvg = new THREE.ShaderMaterial({
       vec4 clip = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
       vec2 cell = floor((clip.xy/clip.w*0.5 + 0.5) * uGrid);
       float frontDepth = texelFetch(uFront, ivec2(cell), 0).b;
-      if(frontDepth <= 0.0 || dep/40.0 > frontDepth + 0.001/sqrt(uZoom)){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      if(frontDepth <= 0.0 || dep/40.0 > frontDepth + 0.002/sqrt(uZoom)){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
       gl_PointSize = 1.0;
       gl_Position = clip;
     }`,
@@ -760,7 +760,16 @@ function compFragment(cellW, cellH){ return `
       float sparkle = 0.0;
       bool filled = fr.a > 0.5 && depth > 0.0;
       if(filled){
-        color = av.a > 0.5 ? av.rgb / av.a : vec3(0.0);
+        if(av.a > 0.5){ color = av.rgb / av.a; }
+        else {
+          vec3 acc = vec3(0.0); float n = 0.0;
+          vec4 t;
+          t = avgAt(cell+ivec2(-1,0)); if(t.a > 0.5){ acc += t.rgb/t.a; n += 1.0; }
+          t = avgAt(cell+ivec2(1,0)); if(t.a > 0.5){ acc += t.rgb/t.a; n += 1.0; }
+          t = avgAt(cell+ivec2(0,1)); if(t.a > 0.5){ acc += t.rgb/t.a; n += 1.0; }
+          t = avgAt(cell+ivec2(0,-1)); if(t.a > 0.5){ acc += t.rgb/t.a; n += 1.0; }
+          color = n > 0.5 ? acc/n : vec3(0.0);
+        }
         sparkle = fr.g > 0.2 ? fr.g : 0.0;
         if(sparkle > 0.45) material = 6.0;
       } else {
@@ -909,7 +918,7 @@ const clock = new THREE.Clock();
 const hud2 = document.getElementById('hud2');
 let formed = false, detail = 1.0, lastT = 0;
 const hero = lilyCenters[1] || V3(0,1.6,0);
-const baseTarget = V3(0, -CENTER_HEIGHT+0.35, 0);
+const baseTarget = V3(0, -1.25, 0);
 function closeness(phase, t){
   if(t < 1) return 0;
   const [begin, full, leave, end] = CLOSEUP_TIMES;
