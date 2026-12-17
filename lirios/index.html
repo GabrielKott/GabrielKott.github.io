@@ -232,7 +232,7 @@ function buildLily(axis, kind, bloomOrder){
   lilyCenters.push(origin.clone().add(axis.clone().multiplyScalar(0.45)));
   lilyOffsets.push(rand(TAU));
   const curveClosed = petalCurve(THETA_CLOSED);
-  const spacing = 0.016;
+  const spacing = 0.013;
   for(let k=0;k<6;k++){
     const isSepal = k % 2 === 1;
     const width = isSepal ? SEPAL_WIDTH : PETAL_WIDTH;
@@ -350,7 +350,7 @@ function buildLily(axis, kind, bloomOrder){
 
 /* ================= folhas ================= */
 function buildLeaves(lilyDirs){
-  const count = 9000;
+  const count = 15000;
   for(let i=0;i<count;i++){
     const hgt = 1 - 2*(i+0.5)/count;
     if(hgt < -0.37) continue;
@@ -398,7 +398,7 @@ function buildPaper(){
   const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
   const layers = [ {corners:5, turn:0.2, gap:0}, {corners:6, turn:0.75, gap:0.09} ];
   layers.forEach((L, layer)=>{
-    const na = 260, ns = 170;
+    const na = 340, ns = 220;
     const grid = [], cols = [];
     for(let i=0;i<ns;i++){
       const s = i/(ns-1);
@@ -411,8 +411,8 @@ function buildPaper(){
         r *= 1 + 0.040*fold*smoothstep(0.02,0.35,q)*(1-0.45*q) + 0.05*fold*smoothstep(0.12,0.0,q);
         const y = interpKnots(q, stops, heights) - 0.10*layer*smoothstep(0.3,0.9,q);
         grid.push(V3(r*Math.sin(a), y, r*Math.cos(a)));
-        let tone = 0.78 + 0.08*fold + 0.20*smoothstep(0.35,1.0,s) - 0.38*Math.exp(-Math.pow((q-0.14)/0.06,2));
-        let col = mixc(0xcac2d8, 0xfffaf0, tone);
+        let tone = 0.86 + 0.06*fold + 0.14*smoothstep(0.35,1.0,s) - 0.24*Math.exp(-Math.pow((q-0.14)/0.06,2));
+        let col = mixc(0xdcd6ea, 0xfffdf6, tone).multiplyScalar(1.12);
         col.lerp(C(0xffffff), 0.75*smoothstep(0.975, 0.99, s));
         cols.push(col);
       }
@@ -427,7 +427,7 @@ function buildPaper(){
 
 /* ================= laço ================= */
 function buildRibbon(){
-  const na = 130, nh = 14;
+  const na = 190, nh = 20;
   const grid = [], cols = [];
   for(let i=0;i<nh;i++){
     const h = -1 + 2*i/(nh-1);
@@ -435,7 +435,7 @@ function buildRibbon(){
       const a = j/na*TAU;
       const r = 0.44 + 0.03*Math.cos(h*2.5);
       grid.push(V3(r*Math.sin(a), -4.22 + 0.17*h, r*Math.cos(a)));
-      cols.push(mixc(0x5c289e, 0x9d6fe0, 0.80 + 0.2*Math.sin(h*9)));
+      cols.push(mixc(0x6a35b5, 0xb388ff, 0.80 + 0.2*Math.sin(h*9)));
     }
   }
   let nrms = gridNormals(grid, nh, na);
@@ -448,7 +448,7 @@ function buildRibbon(){
     const loop = bezier([V3(0,0,0), V3(sign*0.85,0.80,0.16), V3(sign*1.45,-0.25,0.20), V3(0,0,0.10)], 60);
     const tail = bezier([V3(0,0,0.05), V3(sign*0.20,-0.35,0.22), V3(sign*0.28,-0.75,0.20), V3(sign*0.62,-1.22,0.30)], 40);
     for(const [path, width, isLoop] of [[loop,0.17,true],[tail,0.13,false]]){
-      const nv = 12, g2 = [], c2 = [];
+      const nv = 16, g2 = [], c2 = [];
       path.forEach((c, ci)=>{
         const t = ci/(path.length-1);
         const tangent = path[Math.min(ci+1,path.length-1)].clone().sub(path[Math.max(ci-1,0)]).normalize();
@@ -459,7 +459,7 @@ function buildRibbon(){
         for(let j=0;j<nv;j++){
           const v = -1+2*j/(nv-1);
           g2.push(front.clone().add(c).add(across.clone().multiplyScalar(w*v)));
-          c2.push(mixc(0x5c289e, 0x9d6fe0, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
+          c2.push(mixc(0x6a35b5, 0xb388ff, clamp01(0.55 + 0.45*Math.abs(v) + 0.2*Math.sin(5*t))));
         }
       });
       const n2 = gridNormals(g2, path.length, nv);
@@ -468,7 +468,7 @@ function buildRibbon(){
   }
   for(let i=0;i<900;i++){
     const b = V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();
-    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0x9d6fe0), MAT.RIBBON);
+    pushStatic(front.clone().add(V3(0,0,0.08)).add(V3(b.x*0.13, b.y*0.15, b.z*0.11)), b, C(0xb388ff), MAT.RIBBON);
   }
 }
 
@@ -552,7 +552,7 @@ const SHADE_COMMON = `
   attribute float aArrive; attribute float aRank;
   uniform float uT; uniform float uBloomT; uniform float uPhase; uniform float uShare; uniform float uPaperShare;
   uniform float uFlapCos; uniform float uFlapSin;
-  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.72; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
+  float ambOf(float m){ if(m<0.5) return 0.50; if(m<1.5) return 0.54; if(m<2.5) return 0.38; if(m<3.5) return 0.82; if(m<4.5) return 0.58; if(m<5.5) return 0.66; return 0.62; }
   float shineOf(float m){ if(m<0.5) return 0.13; if(m<1.5) return 0.25; if(m<2.5) return 0.12; if(m<3.5) return 0.10; if(m<4.5) return 0.38; if(m<5.5) return 0.30; return 0.20; }
   varying vec3 vColor; varying float vMat; varying float vGlint; varying float vDepth;
   float sstep(float lo, float hi, float x){ float t = clamp((x-lo)/(hi-lo), 0.0, 1.0); return t*t*(3.0-2.0*t); }
@@ -641,7 +641,7 @@ const matAvg = new THREE.ShaderMaterial({
       vec4 clip = projectionMatrix * modelViewMatrix * vec4(wp, 1.0);
       vec2 cell = floor((clip.xy/clip.w*0.5 + 0.5) * uGrid);
       float frontDepth = texelFetch(uFront, ivec2(cell), 0).b;
-      if(frontDepth <= 0.0 || dep/40.0 > frontDepth + 0.002/sqrt(uZoom)){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+      if(frontDepth <= 0.0 || dep/40.0 > frontDepth + 0.004/sqrt(uZoom)){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
       gl_PointSize = 1.0;
       gl_Position = clip;
     }`,
@@ -773,20 +773,21 @@ function compFragment(cellW, cellH){ return `
         sparkle = fr.g > 0.2 ? fr.g : 0.0;
         if(sparkle > 0.45) material = 6.0;
       } else {
-        /* fechamento de vãos */
-        vec4 l = frontAt(cell+ivec2(-1,0)), r = frontAt(cell+ivec2(1,0));
-        vec4 u = frontAt(cell+ivec2(0,1)), d = frontAt(cell+ivec2(0,-1));
-        bool done = false;
-        if(l.b > 0.0 && r.b > 0.0 && abs(l.b-r.b) < 0.004){
-          vec4 la = avgAt(cell+ivec2(-1,0)), ra = avgAt(cell+ivec2(1,0));
-          color = 0.5*((la.a>0.5? la.rgb/la.a : vec3(0.0)) + (ra.a>0.5? ra.rgb/ra.a : vec3(0.0)));
-          material = l.r; depth = max(l.b, r.b); filled = true; done = true;
+        /* fechamento de vãos: procura vizinhos preenchidos até 3 células */
+        vec3 acc = vec3(0.0); float n = 0.0; float bestD = 1e5; float bestM = 0.0;
+        for(int k=1;k<=3;k++){
+          ivec2 offs[4] = ivec2[4](ivec2(-k,0), ivec2(k,0), ivec2(0,-k), ivec2(0,k));
+          for(int j=0;j<4;j++){
+            vec4 f = frontAt(cell+offs[j]);
+            vec4 a = avgAt(cell+offs[j]);
+            if(f.b > 0.0 && a.a > 0.5){
+              acc += a.rgb/a.a; n += 1.0;
+              if(f.b < bestD){ bestD = f.b; bestM = f.r; }
+            }
+          }
+          if(n > 0.5) break;
         }
-        if(!done && u.b > 0.0 && d.b > 0.0 && abs(u.b-d.b) < 0.004){
-          vec4 ua = avgAt(cell+ivec2(0,1)), da = avgAt(cell+ivec2(0,-1));
-          color = 0.5*((ua.a>0.5? ua.rgb/ua.a : vec3(0.0)) + (da.a>0.5? da.rgb/da.a : vec3(0.0)));
-          material = u.r; depth = max(u.b, d.b); filled = true;
-        }
+        if(n > 0.5){ color = acc/n; material = bestM; depth = bestD; filled = true; }
       }
       if(!filled){ fragColor = vec4(0.02, 0.02, 0.02, 1.0); return; }
       /* outline por contato */
@@ -905,7 +906,7 @@ function setupGrid(){
   compMat.fragmentShader = compFragment(cellW, cellH);
   compMat.needsUpdate = true;
   camera.aspect = w/h;
-  const focal = w * CAMERA_DISTANCE / VIEW_WIDTH;
+  const focal = CAMERA_DISTANCE * Math.min(w/VIEW_WIDTH, h/8.8);
   camera.fov = 2*Math.atan((h/2)/focal) * 180/Math.PI;
   camera.updateProjectionMatrix();
   introMat.uniforms.uPx.value = Math.min(devicePixelRatio, 2);
